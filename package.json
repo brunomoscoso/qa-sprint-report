@@ -1,0 +1,27 @@
+{
+  "name": "qa-sprint-report",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Extração local de CSV do Jira/Xray pela interface do Edge",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "report:local": "tsx src/renderReport.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "configure:columns": "tsx src/inspectColumns.ts --configure",
+    "inspect:columns": "tsx src/inspectColumns.ts --configure",
+    "test:mfa": "tsx src/testMfa.ts",
+    "report": "tsx src/index.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "csv-parse": "^6.1.0",
+    "dotenv": "^17.4.2",
+    "playwright": "^1.62.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2"
+  }
+}

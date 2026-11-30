@@ -1,0 +1,48 @@
+import { createHash } from 'node:crypto';
+import type { JiraQuery } from '../config/queries.js';
+import type { SprintConfig } from '../config/sprints.js';
+import { validateProjects } from '../utils/validation.utils.js';
+import { buildJql as inScope } from './stories-in-scope-qa/query.js';
+import { buildJql as percent } from './stories-percent-story-points/query.js';
+import { buildJql as withTests } from './stories-with-tests/query.js';
+import { buildJql as withoutTests } from './stories-without-tests/query.js';
+import { buildJql as production } from './stories-ready-for-production/query.js';
+import { buildQuery as carriedOver } from './stories-carried-over/query.js';
+import { buildQuery as dev } from './weekly-test-executions-dev/query.js';
+import { buildQuery as qua } from './weekly-test-executions-qua/query.js';
+import { currentSprintFromJql } from '../utils/sprintReference.js';
+
+const sprintModules = [
+  ['stories-in-scope-qa', inScope],
+  ['stories-percent-story-points', percent],
+  ['stories-with-tests', withTests],
+  ['stories-without-tests', withoutTests],
+  ['stories-ready-for-production', production],
+] as const;
+
+export function buildQueries(projects: readonly SprintConfig[], now: Date = new Date()): JiraQuery[] {
+  validateProjects(projects);
+  return projects.flatMap(project => {
+    const name = project.project.trim();
+    const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 48) || 'project';
+    const projectId = `${slug}-${createHash('sha256').update(name).digest('hex').slice(0, 10)}`;
+    const make = (folder: string, scope: string, jql: string): JiraQuery => ({
+      id: `${projectId}-${scope}`, folder, project: name, jql, enabled: true,
+    });
+    const queries = project.sprintsID.flatMap(sprint => sprintModules.map(([folder, build]) =>
+      make(folder, `sprint-${sprint.id}`, build(name, sprint.id)),
+    ));
+    for (const [folder, build] of [
+      ['weekly-test-executions-dev', dev], ['weekly-test-executions-qua', qua],
+    ] as const) {
+      const { jql, period } = build(name, now);
+      queries.push(make(folder, `${period.start}_${period.endExclusive}`, jql));
+    }
+    const carried = carriedOver({ ...project, sprintsID: [...project.sprintsID] });
+    queries.push({ ...make('stories-carried-over', `${project.currentSprintNumber}-${project.previousSprintNumber}`, carried.jql),
+      carriedOver: currentSprintFromJql(carried.jql) ?? undefined,
+    });
+    return queries;
+  });
+}
