@@ -10,5 +10,5 @@
 <script>
 document.getElementById('print').onclick=()=>window.print();
 document.getElementById('save').onclick=()=>{const blob=new Blob(['<!doctype html>'+document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='qa-sprint-follow-up.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-document.getElementById('copy').onclick=async()=>{const area=document.getElementById('report-content');try{await navigator.clipboard.writeText(area.innerText);document.getElementById('action-status').textContent='Resumo copiado.'}catch{const range=document.createRange();range.selectNodeContents(area);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);document.getElementById('action-status').textContent='Resumo selecionado. Usa Ctrl+C para copiar.'}};
+{{EMAIL_SCRIPT}}
 </script></body></html>

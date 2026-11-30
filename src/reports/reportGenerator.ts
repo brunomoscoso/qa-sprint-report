@@ -76,6 +76,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
   const carriedSections = exports.filter(data => data.query.folder === 'stories-carried-over').map(renderCarriedOverTable).join('');
   const queries = exports.map(data => `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('');
   const values: Record<string, string> = {
+    EMAIL_SCRIPT: await readFile(new URL('./emailClipboard.js', import.meta.url), 'utf8'),
     RUN: escapeHtml(runName), COUNT: String(exports.length), SECTIONS: sections + weeklySections + carriedSections || '<section class="panel">Exportação do âmbito QA indisponível.</section>',
     QUERIES: queries,
   };
@@ -87,7 +88,7 @@ export async function generateReport(runDirectory: string): Promise<string> {
   const files = await readdir(runDirectory, { recursive: true });
   if (files.some(file => /\.xls$/i.test(file))) throw new Error('Esta execução contém .xls; o leitor atual suporta apenas .xlsx.');
   const exports = await readExcelExports(runDirectory);
-  const directory = path.join(projectRoot, 'output', path.basename(runDirectory));
+  const directory = path.join(projectRoot, 'output', 'current');
   await mkdir(directory, { recursive: true });
   const report = path.join(directory, 'report.html');
   await writeFile(report, await renderReport(exports, path.basename(runDirectory), directory), 'utf8');

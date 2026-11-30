@@ -75,14 +75,14 @@ atual/anterior. Configurar projetos/sprints em `src/config/sprints.ts`.
 Os downloads são separados assim:
 
 ```text
-downloads/<execução>/<tipo-query>/<projeto-identificador-sprint-ou-período>/
+downloads/current/<tipo-query>/<projeto-identificador-sprint-ou-período>/
   query.json
   <projeto-identificador-sprint-ou-período>.xlsx (ou .xls)
 ```
 
 O identificador do projeto inclui um hash curto para distinguir nomes semelhantes.
 O nome sugerido pelo Jira não é usado: cada ficheiro recebe o identificador da
-query. As pastas por execução preservam os downloads anteriores. `query.json`
+query. Cada execução substitui os downloads em `downloads/current` e o relatório em `output/current`. `query.json`
 regista a JQL, o tipo e o projeto usados nessa exportação.
 
 Os períodos fixos do projeto original foram preservados em `src/config/weeklyPeriods.ts`:
@@ -142,7 +142,7 @@ npm run inspect:columns -- --download
 
 O teste abre `/issues/?jql=` (pesquisa sem restrição) e, após o login, configura
 as colunas e seleciona **Export → XRay Issue Navigator with Test Runs**.
-Guarda o resultado em `downloads/<execução>/teste-pesquisa.xlsx` ou `.xls`,
+Guarda o resultado em `downloads/inspection/teste-pesquisa.xlsx` ou `.xls`,
 conforme a extensão devolvida pelo Jira. O navegador permanece aberto.
 
 O comando `report` reutiliza essa exportação para cada query, depois de verificar
@@ -173,7 +173,9 @@ npm run report:local
 ```
 
 Também aceita uma pasta específica: `npm run report:local -- downloads/<execução>`.
-Os resultados ficam em `output/<execução>/report.html` e `report.json`.
+Os resultados ficam em `output/current/report.html` e `report.json`, substituídos a cada geração.
+Ao iniciar `npm run report`, os ficheiros da execução anterior em `downloads/current`
+e `output/current` são removidos. Se a execução falhar, ficam apenas os dados parciais da nova execução.
 `npm run report` gera estes ficheiros automaticamente depois dos downloads.
 
 O leitor usa PowerShell/.NET já disponíveis no Windows, sem novas dependências.
@@ -221,11 +223,11 @@ O projeto T2D original não foi alterado.
 - `services/jiraSearch.ts`: esqueleto da pesquisa pela interface, pendente dos seletores.
 - `services/fileDownload.ts`: captura de download por clique na interface e gravação local; pendente de validação.
 - `processors/csvProcessor.ts`: leitor CSV preservado, sem utilização no fluxo Excel atual.
-- `utils/runDirectory.ts`: pasta exclusiva por execução, para preservar os ficheiros anteriores.
+- `utils/runDirectory.ts`: reutiliza `downloads/current` e limpa os resultados anteriores antes de cada execução.
 - `reports/reportGenerator.ts`: geração do HTML e JSON a partir dos Excel descarregados.
 
-Os ficheiros ficam em `downloads/<execução>/`. `output/` está reservado para os
-relatórios futuros. O parser mantém cabeçalhos e linhas como arrays posicionais,
+Os ficheiros da automação ficam em `downloads/current/` e os relatórios em
+`output/current/`. O parser CSV mantém cabeçalhos e linhas como arrays posicionais,
 sem converter valores nem interpretar os campos Xray. Aceita CSV apenas com
 cabeçalho, rejeita ficheiros vazios, páginas HTML e linhas com colunas inconsistentes.
 Separador e codificação ficam em `src/config/project.ts`; a leitura atual é em memória.

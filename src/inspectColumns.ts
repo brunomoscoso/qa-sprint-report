@@ -5,7 +5,6 @@ import { loadSettings, projectRoot } from './config/environment.js';
 import { COLUMN_SELECTORS } from './config/selectors.js';
 import { ensureRequiredColumns, searchDefaultColumn } from './services/jiraColumns.js';
 import { downloadTestRuns } from './services/fileDownload.js';
-import { createRunDirectory } from './utils/runDirectory.js';
 
 async function main(): Promise<void> {
   const settings = loadSettings();
@@ -49,7 +48,7 @@ async function main(): Promise<void> {
       const dialog = page.locator(COLUMN_SELECTORS.dialog);
       await dialog.locator(COLUMN_SELECTORS.cancel).click({ timeout: settings.uiTimeout });
       await dialog.waitFor({ state: 'hidden', timeout: settings.uiTimeout });
-      const downloads = await createRunDirectory(projectRoot);
+      const downloads = join(projectRoot, 'downloads', 'inspection');
       const exported = await downloadTestRuns(page, 'teste-pesquisa', downloads, settings);
       console.log(`Excel guardado: ${exported}`);
     }
