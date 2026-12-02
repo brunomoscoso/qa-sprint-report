@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 // Adaptado de T2D Report: src/services/browser.service.ts. Fluxo de login preservado.
 import { Browser, Page, chromium } from 'playwright';
 
@@ -14,7 +15,7 @@ type BrowserSession = {
     ========================================================= */
 
 async function fillMicrosoftEmail(page: Page, JIRA_LOGIN_EMAIL: string): Promise<void> {
-  console.log('\nProcurando tela de login...');
+  logger.debug('A procurar o formulário de login.');
 
   /*
    * O campo padrão da Microsoft normalmente é:
@@ -39,9 +40,9 @@ async function fillMicrosoftEmail(page: Page, JIRA_LOGIN_EMAIL: string): Promise
     .catch(() => false);
 
   if (!emailVisible) {
-    console.log('ℹ️ Campo de e-mail não encontrado.');
+    logger.debug('Campo de e-mail não encontrado.');
 
-    console.log('O Jira pode já estar autenticado ou a página de login pode ser diferente.');
+    logger.debug('O Jira pode já estar autenticado ou a página de login pode ser diferente.');
 
     return;
   }
@@ -52,7 +53,6 @@ async function fillMicrosoftEmail(page: Page, JIRA_LOGIN_EMAIL: string): Promise
 
   await emailInput.fill(JIRA_LOGIN_EMAIL);
 
-  console.log(`✅ E-mail preenchido: ${JIRA_LOGIN_EMAIL}`);
 
   /*
    * Botão padrão da Microsoft:
@@ -73,14 +73,14 @@ async function fillMicrosoftEmail(page: Page, JIRA_LOGIN_EMAIL: string): Promise
   const buttonVisible = await submitButton.isVisible().catch(() => false);
 
   if (!buttonVisible) {
-    console.log('⚠️ Botão para continuar não encontrado.');
+    logger.warn('Continue o login manualmente no Edge.');
 
     return;
   }
 
   await submitButton.click();
 
-  console.log('✅ Login iniciado.');
+  logger.debug('Login iniciado.');
 }
 
 /* =========================================================
@@ -105,7 +105,7 @@ export async function createBrowserSession(firstPrit: string, settings: Settings
 
   const page = await context.newPage();
 
-  console.log('\nAbrindo Jira...');
+  logger.info('Jira | A iniciar acesso no Edge...');
 
   const loginUrl = firstPrit ? `${JIRA_URL}/browse/${firstPrit}` : `${JIRA_URL}/issues/?jql=`;
   await page.goto(loginUrl, {
@@ -129,11 +129,10 @@ export async function createBrowserSession(firstPrit: string, settings: Settings
 
   await fillMicrosoftEmail(page, settings.email);
 
-  console.log('\n');
 
-  console.log('Conclua agora a autenticação corporativa / MFA / Authenticator.');
+  logger.info('Jira | Conclua o login e o MFA no Edge, se solicitado. A aguardar acesso...');
 
-  console.log('Aguardando o Jira carregar...');
+  logger.debug('Aguardando o Jira carregar...');
 
   try {
     const issueUrl = new URL(loginUrl);
@@ -155,7 +154,7 @@ export async function createBrowserSession(firstPrit: string, settings: Settings
     );
   }
 
-  console.log('✅ Carregamento do Jira confirmado.');
+  logger.info('Jira | Acesso confirmado.');
 
   if (!browser.isConnected() || contextClosed) {
     throw new Error(

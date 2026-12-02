@@ -15,8 +15,9 @@ function Read-XmlEntry($archive, [string]$name) {
 }
 $result = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter *.xlsx | ForEach-Object {
   $file = $_
-  $archive = [System.IO.Compression.ZipFile]::OpenRead($file.FullName)
+  $archive = $null
   try {
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($file.FullName)
     $shared = Read-XmlEntry $archive 'xl/sharedStrings.xml'
     $strings = @()
     if ($null -ne $shared) {
@@ -53,6 +54,8 @@ $result = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter *.xlsx 
       @{ name = $name; rows = $rows }
     })
     @{ file = $file.FullName; sheets = $sheets }
-  } finally { $archive.Dispose() }
+  } catch {
+    @{ file = $file.FullName; sheets = @(); error = $_.Exception.Message }
+  } finally { if ($null -ne $archive) { $archive.Dispose() } }
 })
 ConvertTo-Json -InputObject $result -Depth 10 -Compress

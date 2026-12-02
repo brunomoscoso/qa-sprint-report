@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 import type { Page } from 'playwright';
 import type { Settings } from '../config/environment.js';
 import { COLUMN_SELECTORS } from '../config/selectors.js';
@@ -50,7 +51,7 @@ export async function ensureRequiredColumns(page: Page, settings: Pick<Settings,
     if (!toSelect.length) {
       await dialog.locator(COLUMN_SELECTORS.cancel).click({ timeout });
       await dialog.waitFor({ state: 'hidden', timeout });
-      console.log('As 15 colunas base já estão selecionadas em My Defaults.');
+      logger.debug('As 15 colunas base já estão selecionadas em My Defaults.');
       return;
     }
 
@@ -75,7 +76,7 @@ export async function ensureRequiredColumns(page: Page, settings: Pick<Settings,
           value: column.value,
           select: COLUMN_SELECTORS.selectedOptions,
         }, { timeout });
-        console.log(`${column.name}: ${wasChecked ? 'já selecionada' : 'selecionada agora'}.`);
+        logger.debug(`${column.name}: ${wasChecked ? 'já selecionada' : 'selecionada agora'}.`);
       } catch (error) {
         throw new Error(`Não foi possível selecionar a coluna ${column.name} (${column.search}).`, { cause: error });
       }
@@ -89,7 +90,7 @@ export async function ensureRequiredColumns(page: Page, settings: Pick<Settings,
     await assertRequiredColumnsSelected(page);
     await dialog.locator(COLUMN_SELECTORS.cancel).click({ timeout });
     await dialog.waitFor({ state: 'hidden', timeout });
-    console.log('As 15 colunas base estão selecionadas em My Defaults.');
+    logger.debug('As 15 colunas base estão selecionadas em My Defaults.');
   } catch (error) {
     if (await dialog.isVisible()) {
       await dialog.locator(COLUMN_SELECTORS.cancel).click({ timeout }).catch(() => {});

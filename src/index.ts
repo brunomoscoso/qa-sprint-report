@@ -5,39 +5,87 @@ import { executeJql } from './services/jiraSearch.js';
 import { ensureRequiredColumns } from './services/jiraColumns.js';
 import { downloadTestRuns } from './services/fileDownload.js';
 import { createRunDirectory } from './utils/runDirectory.js';
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { generateReport } from './reports/reportGenerator.js';
 import { visitWeeklyTestExecutions } from './services/weeklyTestExecutions.js';
+import { logger } from './utils/logger.js';
+import { selectQueries } from './utils/querySelection.js';
+import { runQueryAttempt } from './utils/queryAttempt.js';
+import { readExcelExports } from './processors/excelProcessor.js';
+
+const queryLabels: Record<string, string> = {
+  'stories-in-scope-qa': 'Âmbito QA',
+  'stories-percent-story-points': 'Story Points',
+  'stories-with-tests': 'Stories com testes',
+  'stories-without-tests': 'Stories sem testes',
+  'stories-ready-for-production': 'Stories prontas para produção',
+  'stories-carried-over': 'Stories transitadas',
+  'weekly-test-executions-dev': 'Testes DEV',
+  'weekly-test-executions-qua': 'Testes QUA',
+};
 
 async function main(): Promise<void> {
-  const settings = loadSettings();
-  const queries = validateQueries(getQueries());
-  const directory = await createRunDirectory(projectRoot);
-  const { browser, page } = await createBrowserSession(settings.authIssue, settings);
-  try {
-    for (const query of queries) {
-      console.log(`A executar pesquisa: ${query.folder}/${query.id}`);
-      const queryDirectory = path.join(directory, query.folder, query.id);
-      await mkdir(queryDirectory, { recursive: true });
-      await writeFile(path.join(queryDirectory, 'query.json'), JSON.stringify(query, null, 2), 'utf8');
-      await executeJql(page, query, settings);
-      await ensureRequiredColumns(page, settings);
-      const file = await downloadTestRuns(page, query.id, queryDirectory, settings);
-      console.log(`Excel guardado: ${file}`);
-      if (query.folder === 'weekly-test-executions-dev' || query.folder === 'weekly-test-executions-qua') {
-        await visitWeeklyTestExecutions(page, file, settings, query.folder === 'weekly-test-executions-dev' ? 'dev' : 'qua');
-      }
-      // Ponto de extensão para processamento, sem interpretar valores ou campos.
-    }
-    console.log('Recolha concluída. Os ficheiros Excel originais estão preservados.');
-  } finally {
-    await browser.close();
+  const { queries, list } = selectQueries(validateQueries(getQueries()), process.argv.slice(2));
+  if (list) {
+    for (const query of queries) logger.info(`${query.folder} | ${query.project} | ${query.id}`);
+    return;
   }
-  console.log(`Relatório HTML gerado: ${await generateReport(directory)}`);
+  const settings = loadSettings();
+  const started = Date.now();
+  logger.info(`QA Sprint Report | ${new Set(queries.map(query => query.project)).size} projeto(s) | ${queries.length} consultas`);
+  const directory = await createRunDirectory(projectRoot, true);
+  let session: Awaited<ReturnType<typeof createBrowserSession>> | undefined;
+  let completed = 0;
+  let failed = 0;
+  const runWarnings: string[] = [];
+  try {
+    session = await createBrowserSession(settings.authIssue, settings);
+    for (const [index, query] of queries.entries()) {
+      const label = `${query.project} | ${queryLabels[query.folder] ?? query.folder}`;
+      logger.info(`[${index + 1}/${queries.length}] ${label}`);
+      try {
+        const status = await runQueryAttempt(directory, query, async (queryDirectory, dataReady) => {
+          // Uma página por tentativa evita reutilizar menus ou páginas em erro.
+          const page = await session!.page.context().newPage();
+          try {
+            await executeJql(page, query, settings);
+            await ensureRequiredColumns(page, settings);
+            const file = await downloadTestRuns(page, query.id, queryDirectory, settings);
+            await readExcelExports(file);
+            dataReady();
+            if (query.folder === 'weekly-test-executions-dev' || query.folder === 'weekly-test-executions-qua') {
+              await visitWeeklyTestExecutions(page, file, settings, query.folder === 'weekly-test-executions-dev' ? 'dev' : 'qua');
+            }
+          } finally { await page.close().catch(() => {}); }
+        }, { maxAttempts: 3, onRetry: (attempt, total, error) => {
+          logger.warn(`${label} | Nova tentativa ${attempt}/${total}`);
+          logger.debug(error);
+        } });
+        if (status.status === 'complete') completed++;
+        else {
+          failed++;
+          logger.warn(`${label}: ${status.error}`);
+        }
+      } catch (error) {
+        failed++;
+        const message = `${label}: ${error instanceof Error ? error.message : 'Erro desconhecido.'}`;
+        runWarnings.push(message);
+        logger.error(message);
+      }
+    }
+  } catch (error) {
+    failed = queries.length - completed;
+    runWarnings.push('Não foi possível atualizar as consultas no Jira. O relatório usa os dados já disponíveis.');
+    logger.error(`Acesso ao Jira: ${error instanceof Error ? error.message : String(error)}`);
+  } finally {
+    await session?.browser.close().catch(error => logger.warn(`Fecho do navegador: ${error.message}`));
+  }
+  const report = await generateReport(directory, runWarnings);
+  logger.info(`Concluído | ${completed}/${queries.length} consultas atualizadas | ${failed} falhas | ${Math.round((Date.now() - started) / 1000)} s`);
+  logger.info(`Relatório: ${report}`);
+  if (failed) process.exitCode = 1;
 }
 
 main().catch((error: unknown) => {
-  console.error('Execução interrompida:', error instanceof Error ? error.message : 'Erro desconhecido.');
+  logger.error(`Execução interrompida: ${error instanceof Error ? error.message : 'Erro desconhecido.'}`);
   process.exitCode = 1;
 });

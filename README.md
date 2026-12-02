@@ -14,6 +14,16 @@ Não houve validação no Jira corporativo nem execução do MFA nesta etapa.
 
 ## Preparação
 
+Em `src/config/sprints.ts`, preencha os projetos na lista `projectConfigs`.
+Projetos vazios, incompletos ou com parâmetros inválidos ficam inativos; apenas
+os projetos completos entram na execução e na lista de projetos configurados do
+relatório. Se nenhum estiver completo, a execução termina antes de abrir o Jira
+com uma mensagem a indicar os campos por configurar.
+
+Os logs mostram o progresso das consultas, os totais DEV/QUA e o caminho do
+relatório. Para incluir detalhes de pesquisas, colunas e links, execute
+`npm run report -- --verbose`. A opção também funciona nos comandos de inspeção.
+
 Requisitos: Node.js 22 ou superior, npm e Microsoft Edge instalado.
 No terminal do VS Code, dentro de `qa-sprint-report`:
 
@@ -28,8 +38,12 @@ As JQL ficam em `src/queries/<tipo>/query.ts`, o registo em `src/queries/registr
 e os seletores em `src/config/selectors.ts`.
 Os parâmetros das sprints ficam em `src/config/sprints.ts`, na lista
 `sprints: readonly SprintConfig[]`: `project`, `sprint`, `sprintsID`,
-`currentSprintNumber` e `previousSprintNumber`. A configuração inicial contém
-os valores fornecidos. As JQL usam os construtores importados de IntegracaoFollowUp.
+`sprintStart` e `sprintEnd` (YYYY-MM-DD, ambos inclusivos).
+Preencher manualmente `currentSprintNumber` (atual) e `previousSprintNumber`
+(passada), com inteiros positivos e diferentes. Ambos definem a consulta de
+Stories transitadas; o resumo usa o valor atual configurado.
+Por exemplo: atual `2701` e passada `2612`. Ajuste-os para o ciclo pretendido.
+`sprintsID` continua a ser o ID interno do Jira, diferente destes valores.
 Os tempos de espera, opções CSV e a issue opcional de confirmação do login ficam em
 `src/config/project.ts`. Com `authIssue` vazio, abre-se a pesquisa diretamente,
 com deteção automática dos botões Columns e Export após o login.
@@ -82,12 +96,16 @@ downloads/current/<tipo-query>/<projeto-identificador-sprint-ou-período>/
 
 O identificador do projeto inclui um hash curto para distinguir nomes semelhantes.
 O nome sugerido pelo Jira não é usado: cada ficheiro recebe o identificador da
-query. Cada execução substitui os downloads em `downloads/current` e o relatório em `output/current`. `query.json`
+query. Cada consulta atualizada substitui apenas os seus dados em `downloads/current`; o relatório é regenerado em `output/current`. `query.json`
 regista a JQL, o tipo e o projeto usados nessa exportação.
 
-Os períodos fixos do projeto original foram preservados em `src/config/weeklyPeriods.ts`:
-DEV de 2026-10-26 até antes de 2026-10-30; QUA de 2026-10-26 até antes de 2026-10-29.
-Definir o respetivo override como `null` ativa a semana da execução em Europe/Lisbon.
+DEV e QUA usam as datas manuais de cada projeto em `src/config/sprints.ts`,
+sem cálculo da semana corrente nem overrides separados. A configuração atual
+é `sprintStart: '2026-10-26'` e `sprintEnd: '2026-10-30'`. O dia final
+é incluído por inteiro: a JQL usa `resolutiondate >= 2026-10-26 AND resolutiondate < 2026-10-31`.
+Datas ausentes, inválidas ou invertidas interrompem a execução antes do login e da limpeza dos downloads.
+Os nomes das pastas `weekly-test-executions-dev` e `weekly-test-executions-qua`
+são mantidos para compatibilidade com as extrações existentes.
 `npm test` valida a geração das queries e a separação dos destinos sem abrir o Jira.
 
 ## Testar apenas o login/MFA
@@ -154,6 +172,13 @@ Após a recolha, `report` lê os Excel e gera o relatório HTML descrito abaixo.
 
 ## Relatório HTML — Sprint Follow-up
 
+O relatório começa com uma caixa editável “QA WEEKLY REPORT | INTEGRAÇÃO” e o
+período de segunda a sexta da semana da geração, no fuso Europe/Lisbon. Pode editar
+o texto diretamente no HTML; “Guardar HTML” preserva a edição e “Copiar resumo”
+inclui a caixa. Para fixar as datas nas próximas gerações, configure em
+`src/config/report.ts`: `weeklyPeriod: { start: '2026-11-23', end: '2026-11-27' }`.
+O valor `null` repõe o cálculo automático. Estas datas não alteram as queries.
+
 Após o download de `weekly-test-executions-dev`, o fluxo lê as Keys únicas desse
 XLSX e visita `/browse/<Key>` para cada uma, numa aba do mesmo contexto autenticado.
 O carregamento é confirmado por `#summary-val`. Não há perguntas no terminal.
@@ -174,9 +199,61 @@ npm run report:local
 
 Também aceita uma pasta específica: `npm run report:local -- downloads/<execução>`.
 Os resultados ficam em `output/current/report.html` e `report.json`, substituídos a cada geração.
-Ao iniciar `npm run report`, os ficheiros da execução anterior em `downloads/current`
-e `output/current` são removidos. Se a execução falhar, ficam apenas os dados parciais da nova execução.
-`npm run report` gera estes ficheiros automaticamente depois dos downloads.
+`npm run report` preserva os dados existentes e atualiza as consultas configuradas.
+Uma falha numa consulta não interrompe as restantes nem impede a geração do relatório.
+Cada consulta tem até 3 tentativas, com pausas de 2 e 4 segundos e uma nova página
+do navegador em cada tentativa. Apenas a consulta que falhou é repetida; as já
+concluídas não voltam a executar. Cada tentativa usa ficheiros separados para não
+misturar resultados. O `status.json` regista o número de tentativas e o último erro.
+Se o novo Excel for inválido ou o download falhar, os dados anteriores dessa consulta
+são preservados. Se o Excel já for válido mas a recolha DEV/QUA falhar, ficam disponíveis
+o Excel novo e as Stories já recolhidas; percentagens incompletas não são calculadas.
+O relatório mostra o estado e a data da última tentativa por consulta. Os erros
+detalhados ficam no `status.json` da consulta. Ficheiros ilegíveis são omitidos e
+identificados no relatório. A execução devolve código 1 se houver consultas com falhas,
+mesmo quando o relatório foi gerado.
+
+### Atualizar apenas uma parte
+
+Listar as consultas, projetos e IDs disponíveis (sem abrir o Jira):
+
+```powershell
+npm run report -- --list
+```
+
+Executar apenas uma família de consultas, mantendo todos os outros resultados:
+
+```powershell
+npm run report -- --query stories-ready-for-production
+npm run report -- --query weekly-test-executions-dev
+npm run report -- --query weekly-test-executions-qua
+```
+
+Valores aceites por `--query`:
+
+| Consulta | Parte atualizada |
+| --- | --- |
+| `stories-in-scope-qa` | Âmbito QA |
+| `stories-percent-story-points` | Story Points de Stories e Features |
+| `stories-with-tests` | Stories com testes |
+| `stories-without-tests` | Stories sem testes |
+| `stories-ready-for-production` | Stories prontas para produção |
+| `stories-carried-over` | Stories transitadas |
+| `weekly-test-executions-dev` | Excel e recolha de Stories DEV |
+| `weekly-test-executions-qua` | Excel e recolha de Stories QUA |
+
+Para limitar também a um projeto, use o nome exato apresentado em `--list`:
+
+```powershell
+npm run report -- --query stories-with-tests --project "NOME_EXATO_DO_PROJETO"
+```
+
+Pode repetir `--query` para atualizar várias partes. Para uma sprint específica,
+combine `--query` com `--id` usando o ID apresentado em `--list`.
+Os filtros são validados antes de abrir o Jira. O relatório completo é regenerado
+com os novos dados e os resultados preservados; as percentagens são recalculadas
+com as fontes disponíveis, que podem ter datas de atualização diferentes.
+Para gerar novamente o relatório sem recolher dados: `npm run report:local`.
 
 O leitor usa PowerShell/.NET já disponíveis no Windows, sem novas dependências.
 Suporta `.xlsx` e a folha `Issue Navigator`. Ficheiros `.xls` são rejeitados com
@@ -189,14 +266,13 @@ Regras desta primeira versão:
 - GTRs: chaves `GTR-*` únicas na coluna Links de `stories-with-tests`, reutilizando o Excel usado para contar as issues com testes.
 - Linhas repetidas por Test Runs não duplicam issues nem Story Points.
 - A soma usa os SP disponíveis. Issues sem SP ou com valores contraditórios não contribuem para a soma, mas continuam na contagem de issues. O JSON preserva os valores ausentes e a respetiva contagem. Sem exportação, o total continua indisponível.
-- As exportações e os detalhes das issues ficam registados no JSON; o HTML apresenta apenas o resumo e as queries no rodapé.
+- As exportações e os detalhes das issues ficam registados no JSON; o HTML agrupa os indicadores e tabelas num bloco por projeto, sem exibir as queries.
 - As queries duplicadas `stories-by-sprint` e `gtr-with-tests` já não são executadas. Extrações antigas continuam legíveis: a primeira pode servir como origem do âmbito se a JQL for equivalente; a segunda é usada apenas quando não existir `stories-with-tests`. Não são contadas duas vezes quando ambas existem.
 - A célula Percentagem de SP do âmbito QA mostra apenas a parcela Story: SP Story / (SP Story + SP Feature) × 100, usando `stories-percent-story-points`. Requirements são excluídos; dados ausentes ou denominador zero mostram «—».
 
 Datas da sprint/entrega, duração, dias decorridos e Task Test
 aguardam regras/dados adicionais e aparecem como pendentes. Campos
-manuais estão em `src/config/report.ts`; não se infere o nome da sprint a partir
-de issues que podem pertencer a várias sprints.
+manuais estão em `src/config/report.ts`. O campo `currentSprintNumber` em `src/config/sprints.ts` define a sprint atual.
 
 O HTML funciona localmente, permite copiar o resumo em texto,
 guardar uma cópia HTML e imprimir para PDF. Os detalhes e referências aos
@@ -223,7 +299,7 @@ O projeto T2D original não foi alterado.
 - `services/jiraSearch.ts`: esqueleto da pesquisa pela interface, pendente dos seletores.
 - `services/fileDownload.ts`: captura de download por clique na interface e gravação local; pendente de validação.
 - `processors/csvProcessor.ts`: leitor CSV preservado, sem utilização no fluxo Excel atual.
-- `utils/runDirectory.ts`: reutiliza `downloads/current` e limpa os resultados anteriores antes de cada execução.
+- `utils/runDirectory.ts`: prepara `downloads/current` preservando os dados nas atualizações.
 - `reports/reportGenerator.ts`: geração do HTML e JSON a partir dos Excel descarregados.
 
 Os ficheiros da automação ficam em `downloads/current/` e os relatórios em
@@ -239,3 +315,11 @@ essa validação. As métricas implementadas são as descritas na secção do re
 
 Referências técnicas: [downloads Playwright](https://playwright.dev/docs/downloads)
 e [opções CSV Parse](https://csv.js.org/parse/options/).
+
+### Seleção de projetos no relatório
+
+A área lateral permite selecionar os projetos incluídos no relatório, com ações para selecionar todos ou limpar a seleção. O filtro aplica-se ao resumo, DEV/QUA, sprints anteriores, cópia para Outlook e impressão/PDF. Guardar HTML preserva a seleção e permite alterá-la ao reabrir.
+
+Adicione os outros dois projetos à lista de `src/config/sprints.ts`, repetindo a estrutura existente com os respetivos valores. Não é necessário alterar a interface. Projetos configurados sem dados na extração apresentam uma mensagem; projetos de extrações anteriores também continuam disponíveis.
+
+Cada projeto tem um bloco com cabeçalho próprio e secções internas para âmbito, cobertura, Stories prontas para produção, atividades DEV/QUA e sprints anteriores. Quando existem várias sprints no mesmo projeto, o âmbito e as Stories prontas para produção ficam agrupados por sprint; as atividades do período da sprint e o histórico do projeto aparecem uma vez. As queries permanecem nos ficheiros de dados e não são exibidas no HTML.

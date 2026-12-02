@@ -7,6 +7,49 @@ import { renderReport } from '../src/reports/reportGenerator.js';
 import { buildJql as buildScopeJql } from '../src/queries/stories-in-scope-qa/query.js';
 
 const headers = ['Key', 'Summary', 'Story Points', 'Links', 'T', 'Status', 'Sprint'];
+test('tabela de conclusão inclui apenas os três estados e deduplica Stories', async () => {
+  const data = source('stories-ready-for-production', [
+    ['US-1', 'Concluída', '3', '', 'Story', 'Done'],
+    ['US-1', 'Concluída', '3', '', 'Story', 'Done'],
+    ['US-2', '<Aceite>', '', '', 'Story', ' accepted '],
+    ['US-3', 'Produção', '0', '', 'Story', 'Ready for Production'],
+    ['US-4', 'Em curso', '8', '', 'Story', 'In Progress'],
+    ['US-5', 'Sem estado', '2', '', 'Story', ''],
+    ['US-6', 'Feature', '5', '', 'Feature', 'Done'],
+  ]);
+  const html = await renderReport([data], 'test', '.');
+  const table = html.match(/<section class="report-section production-stories"[\s\S]*?<\/section>/)![0];
+  for (const key of ['US-1', 'US-2', 'US-3']) assert.ok(table.includes(key));
+  for (const key of ['US-4', 'US-5', 'US-6']) assert.ok(!table.includes(key));
+  assert.equal((table.match(/<tr>/g) ?? []).length, 4);
+  assert.ok(table.includes('&lt;Aceite&gt;'));
+  assert.ok(table.includes('Por definir'));
+  assert.ok(table.includes('<td>0</td>'));
+  const empty = await renderReport([source('stories-ready-for-production', [])], 'test', '.');
+  assert.ok(empty.includes('Sem Stories em Done, Accepted ou Ready for Production'));
+});
+test('percentagem concluída usa SP filtrados e âmbito do mesmo projeto e sprint', async () => {
+  const completed = source('stories-ready-for-production', [
+    ['US-1', 'Done', '3', '', 'Story', 'Done'],
+    ['US-1', 'Duplicado', '3', '', 'Story', 'Done'],
+    ['US-2', 'Accepted', '2', '', 'Story', 'Accepted'],
+    ['US-3', 'Ready', '5', '', 'Story', 'Ready for Production'],
+    ['US-4', 'Em curso', '90', '', 'Story', 'In Progress'],
+    ['US-5', 'Sem SP', '', '', 'Story', 'Done'],
+  ]);
+  const scope = source('stories-in-scope-qa', [['SCOPE-1', 'Scope', '80']]);
+  const otherSprint = { ...scope, query: { ...scope.query, id: 'sprint-2', jql: buildScopeJql('Project', 2) } };
+  const otherProject = { ...scope, query: { ...scope.query, project: 'Other', jql: buildScopeJql('Other', 1) } };
+  async function result(exports: ExportData[]) {
+    const html = await renderReport(exports, 'test', '.');
+    return html.match(/<section class="report-section production-stories"[\s\S]*?<\/section>/)![0];
+  }
+  assert.ok((await result([completed, otherSprint, otherProject, scope])).includes('<b>12,5%</b>'));
+  assert.ok((await result([completed, otherSprint, otherProject])).includes('<b>—</b>'));
+  assert.ok((await result([completed, source('stories-in-scope-qa', [])])).includes('<b>—</b>'));
+  assert.ok((await result([source('stories-ready-for-production', []), scope])).includes('<b>0%</b>'));
+});
+
 test('percentagem DEV soma as linhas da tabela e divide pelos SP no âmbito', () => {
   const story: DevStoryVisit = { key: 'US-1', url: '', executions: [{ key: 'TE-1', url: '' }, { key: 'TE-2', url: '' }],
     status: 'opened', fieldsStatus: 'extracted', storyPoints: 5, error: null };

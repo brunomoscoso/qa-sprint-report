@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { JiraQuery } from '../config/queries.js';
-import type { SprintConfig } from '../config/sprints.js';
+import { configuredProjects } from '../utils/configuredProjects.js';
 import { validateProjects } from '../utils/validation.utils.js';
 import { buildJql as inScope } from './stories-in-scope-qa/query.js';
 import { buildJql as percent } from './stories-percent-story-points/query.js';
@@ -10,7 +10,6 @@ import { buildJql as production } from './stories-ready-for-production/query.js'
 import { buildQuery as carriedOver } from './stories-carried-over/query.js';
 import { buildQuery as dev } from './weekly-test-executions-dev/query.js';
 import { buildQuery as qua } from './weekly-test-executions-qua/query.js';
-import { currentSprintFromJql } from '../utils/sprintReference.js';
 
 const sprintModules = [
   ['stories-in-scope-qa', inScope],
@@ -20,7 +19,8 @@ const sprintModules = [
   ['stories-ready-for-production', production],
 ] as const;
 
-export function buildQueries(projects: readonly SprintConfig[], now: Date = new Date()): JiraQuery[] {
+export function buildQueries(configs: readonly unknown[]): JiraQuery[] {
+  const projects = configuredProjects(configs);
   validateProjects(projects);
   return projects.flatMap(project => {
     const name = project.project.trim();
@@ -36,12 +36,12 @@ export function buildQueries(projects: readonly SprintConfig[], now: Date = new 
     for (const [folder, build] of [
       ['weekly-test-executions-dev', dev], ['weekly-test-executions-qua', qua],
     ] as const) {
-      const { jql, period } = build(name, now);
+      const { jql, period } = build(name, project);
       queries.push(make(folder, `${period.start}_${period.endExclusive}`, jql));
     }
     const carried = carriedOver({ ...project, sprintsID: [...project.sprintsID] });
     queries.push({ ...make('stories-carried-over', `${project.currentSprintNumber}-${project.previousSprintNumber}`, carried.jql),
-      carriedOver: currentSprintFromJql(carried.jql) ?? undefined,
+      carriedOver: { currentSprint: carried.sprintPair.current, sprintPrefix: project.sprint.trim(), currentSprintNumber: project.currentSprintNumber },
     });
     return queries;
   });

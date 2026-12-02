@@ -6,5 +6,5 @@ export function buildJql(projectName: string, sprintId: number): string {
     .trim()
     .replaceAll('\\', '\\\\')
     .replaceAll('"', '\\"');
-  return `project in ("${project}") and type = Story and Sprint = ${sprintId} and status = "Ready for Production"`;
+  return `project in ("${project}") and type = Story and Sprint = ${sprintId} and status in ("Done", "Accepted", "Ready for Production")`;
 }

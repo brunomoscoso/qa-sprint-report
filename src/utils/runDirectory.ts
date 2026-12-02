@@ -1,7 +1,7 @@
 import { mkdir, lstat, rm } from 'node:fs/promises';
 import path from 'node:path';
 
-export async function createRunDirectory(root: string): Promise<string> {
+export async function createRunDirectory(root: string, preserve = false): Promise<string> {
   const project = path.resolve(root);
   const targets = ['downloads', 'output'].map(folder => path.join(project, folder, 'current'));
   // Verifica todos os destinos antes de apagar; não atravessa junctions/symlinks.
@@ -16,7 +16,7 @@ export async function createRunDirectory(root: string): Promise<string> {
     }
   }
   for (const target of targets) {
-    await rm(target, { recursive: true, force: true });
+    if (!preserve) await rm(target, { recursive: true, force: true });
     await mkdir(target, { recursive: true });
   }
   return targets[0]!;

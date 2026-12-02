@@ -2,8 +2,8 @@ import type { ExportData } from '../processors/excelProcessor.js';
 import { currentSprintFromJql } from '../utils/sprintReference.js';
 
 export function buildCarriedOverMetrics(data: ExportData) {
-  // A JQL da extração prevalece sobre metadados antigos com a ordem invertida.
-  const config = currentSprintFromJql(data.query.jql) ?? data.query.carriedOver ?? null;
+  // Os metadados guardam a sprint atual preenchida manualmente.
+  const config = data.query.carriedOver ?? currentSprintFromJql(data.query.jql) ?? null;
   const issues = new Map<string, { key: string; points: number | null; sprints: Set<string> }>();
   for (const row of data.rows) {
     const type = row.fields.T?.trim().toLowerCase();

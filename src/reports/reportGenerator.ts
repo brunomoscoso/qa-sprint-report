@@ -2,20 +2,47 @@ import { mkdir, writeFile, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readExcelExports, type ExportData } from '../processors/excelProcessor.js';
-import { buildSprintMetrics, summarizeWeeklyPoints } from './sprintMetrics.js';
+import { buildSprintMetrics, summarizeWeeklyPoints, summarizeExport } from './sprintMetrics.js';
 import { reportSettings } from '../config/report.js';
+import { sprints } from '../config/sprints.js';
+import { loadJiraUrl } from '../config/environment.js';
 import type { WeeklyStoryVisit } from '../services/weeklyTestExecutions.js';
 import { buildCarriedOverMetrics } from './carriedOverMetrics.js';
+import { reportWeek, reportDate } from '../utils/reportWeek.js';
+import type { QueryStatus } from '../utils/queryAttempt.js';
+import { logger } from '../utils/logger.js';
 
-function renderCarriedOverTable(data: ExportData): string {
+function renderProductionTable(data: ExportData, jiraUrl: string | null, metrics: ReturnType<typeof buildSprintMetrics>): string {
+  const statuses = new Map([
+    ['done', 'Done'], ['accepted', 'Accepted'], ['ready for production', 'Ready for Production'],
+  ]);
+  const issues = data.issues.filter(issue => statuses.has(issue.fields.Status?.trim().toLowerCase() ?? '') &&
+    (!issue.fields.T?.trim() || issue.fields.T.trim().toLowerCase() === 'story'));
+  const sprintId = /\bSprint\s*=\s*(\d+)/i.exec(data.query.jql)?.[1];
+  const points = summarizeExport({ ...data, issues }).points!;
+  const scopePoints = metrics.find(group => group.project === data.query.project &&
+    group.source === data.query.id && group.sprintId === sprintId)?.scope.points ?? null;
+  const completedPercentage = scopePoints === null || scopePoints <= 0 ? null : points * 100 / scopePoints;
+  const rows = issues.map(issue => {
+    const key = jiraUrl
+      ? `<a class="issue-link" href="${escapeHtml(`${jiraUrl}/browse/${encodeURIComponent(issue.key)}`)}" target="_blank" rel="noopener noreferrer">${escapeHtml(issue.key)}</a>`
+      : escapeHtml(issue.key);
+    return `<tr><td>${key}</td><td>${escapeHtml(issue.fields.Summary)}</td><td><span class="status">${statuses.get(issue.fields.Status!.trim().toLowerCase())}</span></td><td>${number(issue.storyPoints)}</td></tr>`;
+  }).join('');
+  return `<section class="report-section production-stories">
+    <div class="section-heading"><h3>Stories prontas para produção</h3>${sprintId ? `<span class="badge">Sprint ID ${escapeHtml(sprintId)}</span>` : ''}</div>
+    <p>Stories prontas para produção${sprintId ? ` — Sprint ${escapeHtml(sprintId)}` : ""}: <b>${percentage(completedPercentage)}</b></p>
+    <div class="table-scroll"><table><thead><tr><th>Story</th><th>Resumo</th><th>Estado</th><th>SP</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Sem Stories em Done, Accepted ou Ready for Production nesta extração.</td></tr>'}</tbody></table></div>
+    </section>`;
+}
+
+function renderCarriedOverTable(data: ExportData, jiraUrl: string | null): string {
   const metrics = buildCarriedOverMetrics(data);
-  return `<section class="panel"><h2>Stories de sprints anteriores — ${escapeHtml(metrics.project)}</h2>
-    <p>Sprint atual: <b>${escapeHtml(metrics.currentSprint ?? 'Por identificar')}</b> — maior número entre as sprints da query, independentemente da ordem (excluída do agrupamento).</p>
+  return `<section class="report-section"><h3>Stories de sprints anteriores</h3>
+    <p>Sprint atual: <b>${escapeHtml(metrics.currentSprint ?? 'Por identificar')}</b></p>
     <div class="table-scroll"><table><thead><tr><th>Sprint anterior</th><th>US</th><th>SP disponíveis</th><th>US sem SP</th><th>Stories</th></tr></thead><tbody>
-    ${metrics.groups.map(group => `<tr><td>${escapeHtml(group.sprint)}</td><td>${group.count}</td><td>${number(group.points)}</td><td>${group.missingPoints}</td><td>${escapeHtml(group.keys.join(', '))}</td></tr>`).join('') || '<tr><td colspan="5">Sem Stories no ficheiro.</td></tr>'}
+    ${metrics.groups.map(group => `<tr><td>${escapeHtml(group.sprint)}</td><td>${group.count}</td><td>${number(group.points)}</td><td>${group.missingPoints}</td><td class="issue-links">${group.keys.map(key => jiraUrl ? `<a class="issue-link" href="${escapeHtml(`${jiraUrl}/browse/${encodeURIComponent(key)}`)}" target="_blank" rel="noopener noreferrer">${escapeHtml(key)}</a>` : escapeHtml(key)).join(', ')}</td></tr>`).join('') || '<tr><td colspan="5">Sem Stories no ficheiro.</td></tr>'}
     </tbody><tfoot><tr><th>Total</th><td>${metrics.count}</td><td>${number(metrics.points)}</td><td>${metrics.missingPoints}</td><td></td></tr></tfoot></table></div>
-    <p><small>Fonte: ficheiro da query <code>stories-carried-over</code>. Cada key conta uma vez. Atribuímos cada Story à sprint anterior mais antiga da lista, na mesma sequência de nomes: o menor número de sprint inferior ao da sprint atual guardada na extração, independentemente da ordem no ficheiro. A sprint atual e as futuras são excluídas. Sem sprint anterior reconhecida, a Story fica em “Sprint anterior por identificar”. Somam-se os SP disponíveis; valores ausentes ou contraditórios são indicados em “US sem SP”.</small></p>
-    <p><small>O total cobre apenas o ficheiro exportado. A query atual exige pertença à sprint atual e à outra sprint configurada; Stories fora desse filtro não estão incluídas.</small></p>
     </section>`;
 }
 
@@ -26,9 +53,14 @@ const isWeekly = (data: ExportData) => ['weekly-test-executions-dev', 'weekly-te
 
 export async function readWeeklyStories(data: ExportData): Promise<WeeklyStoryVisit[] | null> {
   try {
-    return JSON.parse(await readFile(path.join(path.dirname(data.file), `${weeklyEnvironment(data)}-test-executions.json`), 'utf8'));
+    const visits = JSON.parse(await readFile(path.join(path.dirname(data.file), `${weeklyEnvironment(data)}-test-executions.json`), 'utf8'));
+    if (!Array.isArray(visits) || !visits.every(visit => visit && typeof visit.key === 'string' &&
+      typeof visit.url === 'string' && Array.isArray(visit.executions) &&
+      visit.executions.every((te: { key?: unknown; url?: unknown } | null) => te && typeof te.key === 'string' && typeof te.url === 'string') &&
+      (visit.storyPoints === null || typeof visit.storyPoints === 'number'))) return null;
+    return visits;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || error instanceof SyntaxError) return null;
     throw error;
   }
 }
@@ -40,17 +72,16 @@ async function renderWeeklyTable(data: ExportData, metrics: ReturnType<typeof bu
   const scopes = metrics.filter(group => group.project === data.query.project);
   const indicators = scopes.map(group => {
     const result = summarizeWeeklyPoints(visits, group.scope.points);
-    return `<p>${environment === 'DEV' ? 'Validação evidências T Unitários' : 'Atividades em Ambiente QUA'} — Sprint ${escapeHtml(group.sprintId)}: <b>${percentage(result.percentage)}</b> (${number(result.points)} × 100 / ${number(result.scopePoints)})</p>`;
+    return `<p>${environment === 'DEV' ? 'Validação evidências T Unitários' : 'Atividades em Ambiente QUA'} — Sprint ${escapeHtml(group.sprintId)}: <b>${percentage(result.percentage)}</b></p>`;
   }).join('');
   const rows = (visits ?? []).filter(visit => visit.status === 'opened' &&
     ['extracted', 'missing-points'].includes(visit.fieldsStatus)).flatMap(visit =>
-    visit.executions.map(te => `<tr><td><a href="${escapeHtml(te.url)}">${escapeHtml(te.key)}</a></td><td><a href="${escapeHtml(visit.url)}">${escapeHtml(visit.key)}</a></td><td>${number(visit.storyPoints)}</td></tr>`));
+    visit.executions.map(te => `<tr><td><a class="issue-link" href="${escapeHtml(te.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(te.key)}</a></td><td><a class="issue-link" href="${escapeHtml(visit.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(visit.key)}</a></td><td>${number(visit.storyPoints)}</td></tr>`));
   const incomplete = visits === null || visits.some(visit => visit.status !== 'opened' ||
     !['extracted', 'missing-points', 'not-story'].includes(visit.fieldsStatus));
-  return `<section class="panel"><h2>Atividades em Ambiente ${environment} — ${escapeHtml(data.query.project)}</h2>
+  return `<section class="report-section"><h3>Atividades em Ambiente ${environment}</h3>
     <p>Total de Story Points ${environment}: <b>${number(total)}</b></p>
     ${indicators || `<p>Percentagem ${environment}: — (Story Points no âmbito indisponíveis).</p>`}
-    <p><small><b>Como é calculado:</b> soma dos SP das linhas da tabela ${environment} × 100 / Story Points no âmbito do mesmo projeto e sprint. As TEs e os links vêm do ficheiro da query <code>${escapeHtml(data.query.folder)}</code>; os pontos são lidos no Jira apenas nos links confirmados como Story. Cada associação TE/Story conta uma vez; uma Story associada a duas TEs conta nas duas linhas. O âmbito vem da query <code>stories-in-scope-qa</code> (ou da exportação antiga equivalente <code>stories-by-sprint</code>). Sem recolha completa, com pontos de Stories por definir ou âmbito ausente/zero, a percentagem aparece como —.</small></p>
     ${incomplete ? '<p>Recolha de Story Points pendente ou incompleta.</p>' : ''}
     <div class="table-scroll"><table><thead><tr><th>TE</th><th>User story</th><th>SP</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="3">Sem stories confirmadas.</td></tr>'}</tbody></table></div></section>`;
 }
@@ -59,41 +90,84 @@ export const escapeHtml = (value: unknown): string => String(value ?? '').replac
   char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const number = (value: number | null) => value === null ? 'Por definir' : value.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
 const percentage = (value: number | null) => value === null ? '—' : `${number(value)}%`;
-export async function renderReport(exports: ExportData[], runName: string, outputDirectory: string): Promise<string> {
+export async function renderReport(exports: ExportData[], runName: string, outputDirectory: string,
+  statuses: QueryStatus[] = [], warnings: string[] = []): Promise<string> {
+  const jiraUrl = process.env.JIRA_URL?.trim() ? loadJiraUrl() : null;
   const metrics = buildSprintMetrics(exports);
-  const sections = metrics.map(group => `<section class="panel">
-    <div class="section-heading"><div><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(group.project)}</h2></div><span class="badge">Sprint ID ${escapeHtml(group.sprintId)}</span></div>
+  const summaries = metrics.map(group => ({ group, html: `<section class="sprint-summary">
+    <div class="section-heading"><h3>Âmbito e cobertura de testes</h3><span class="badge">Sprint ID ${escapeHtml(group.sprintId)}</span></div>
     <div class="metadata"><div><span>Data de entrega</span><b>${escapeHtml(reportSettings.deliveryDate ?? 'Por definir')}</b></div><div><span>Start date</span><b>${escapeHtml(reportSettings.sprintStart ?? 'Por definir')}</b></div><div><span>End date</span><b>${escapeHtml(reportSettings.sprintEnd ?? 'Por definir')}</b></div><div><span>Duração / dias decorridos</span><b>Por definir</b></div></div>
     <div class="cards"><div class="card"><span>US no âmbito Q&amp;T</span><strong>${number(group.scope.count)}</strong></div><div class="card"><span>Story Points no âmbito</span><strong>${number(group.scope.points)}</strong></div><div class="card accent"><span>GTRs únicos ligados</span><strong>${group.gtrs === null ? '—' : group.gtrs.length}</strong></div></div>
-    <div class="table-scroll"><table class="summary"><thead><tr><th>Indicador</th><th>User stories / requisitos</th><th>Story Points</th><th>Percentagem de SP</th></tr></thead><tbody>
-    <tr><td>Stories — in Scope QA</td><td>${number(group.scope.count)}</td><td>${number(group.scope.points)}</td><td><b>${percentage(group.storyPercentage)}</b><br><small>SP de Stories × 100 / (SP de Stories + SP de Features). Fonte: <code>stories-percent-story-points</code>, separada pelo tipo da issue; Requirements excluídos. Valores: ${number(group.stories.points)} × 100 / (${number(group.stories.points)} + ${number(group.features.points)}).</small></td></tr>
-    <tr><td>Stories with tests</td><td>${number(group.withTests.count)}</td><td>${number(group.withTests.points)}</td><td><b class="positive">${percentage(group.withTestsPercentage)}</b><br><small>SP da query <code>stories-with-tests</code> × 100 / Story Points no âmbito. Valores: ${number(group.withTests.points)} × 100 / ${number(group.scope.points)}.</small></td></tr>
-    <tr><td>Stories without tests</td><td>${number(group.withoutTests.count)}</td><td>${number(group.withoutTests.points)}</td><td><b>${percentage(group.withoutTestsPercentage)}</b><br><small>SP da query <code>stories-without-tests</code> × 100 / Story Points no âmbito. Valores: ${number(group.withoutTests.points)} × 100 / ${number(group.scope.points)}.</small></td></tr></tbody></table></div>
-    <p><small><b>Origem do âmbito:</b> <code>${escapeHtml(group.scopeSource)}</code>, para este projeto e sprint. Nas queries de sprint, cada issue conta uma vez e somam-se os SP disponíveis. Sem dados para o cálculo ou com denominador zero, a percentagem aparece como —.</small></p>
-    </section>`).join('');
+    <div class="table-scroll"><table class="summary"><thead><tr><th>Sprint</th><th>Indicador</th><th>User stories / requisitos</th><th>Story Points</th><th>Percentagem de SP</th></tr></thead><tbody>
+    <tr><td>${escapeHtml(group.currentSprint?.currentSprintNumber ?? 'Por definir')}</td><td>Stories — in Scope QA</td><td>${number(group.scope.count)}</td><td>${number(group.scope.points)}</td><td><b>${percentage(group.storyPercentage)}</b></td></tr>
+    <tr><td>${escapeHtml(group.currentSprint?.currentSprintNumber ?? 'Por definir')}</td><td>Stories with tests</td><td>${number(group.withTests.count)}</td><td>${number(group.withTests.points)}</td><td><b class="positive">${percentage(group.withTestsPercentage)}</b></td></tr>
+    <tr><td>${escapeHtml(group.currentSprint?.currentSprintNumber ?? 'Por definir')}</td><td>Stories without tests</td><td>${number(group.withoutTests.count)}</td><td>${number(group.withoutTests.points)}</td><td><b>${percentage(group.withoutTestsPercentage)}</b></td></tr></tbody></table></div>
+    </section>` }));
   const template = await readFile(new URL('./template.html', import.meta.url), 'utf8');
-  const weeklySections = (await Promise.all(exports.filter(isWeekly).map(data => renderWeeklyTable(data, metrics)))).join('');
-  const carriedSections = exports.filter(data => data.query.folder === 'stories-carried-over').map(renderCarriedOverTable).join('');
-  const queries = exports.map(data => `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('');
+  const projects = [...new Set([...sprints.map(config => config.project.trim()), ...exports.map(data => data.query.project)])];
+  const choices = projects.map(project => `<label class="project-choice"><input type="checkbox" data-project-toggle value="${escapeHtml(project)}" checked aria-controls="report-content"><span>${escapeHtml(project)}</span></label>`).join('');
+  const sections = (await Promise.all(projects.map(async project => {
+    const projectExports = exports.filter(data => data.query.project === project);
+    const projectSummaries = summaries.filter(item => item.group.project === project);
+    const production = projectExports.filter(data => data.query.folder === 'stories-ready-for-production');
+    const renderedProduction = new Set<ExportData>();
+    const sprintSections = projectSummaries.map(({ group, html }) => {
+      const matching = production.filter(data => data.query.id === group.source);
+      matching.forEach(data => renderedProduction.add(data));
+      return `<div class="sprint-group" data-sprint="${escapeHtml(group.sprintId)}">${html}${matching.map(data => renderProductionTable(data, jiraUrl, metrics)).join('')}</div>`;
+    }).join('');
+    const otherProduction = production.filter(data => !renderedProduction.has(data)).map(data => renderProductionTable(data, jiraUrl, metrics)).join('');
+    const weekly = (await Promise.all(projectExports.filter(isWeekly).map(data => renderWeeklyTable(data, metrics)))).join('');
+    const carried = projectExports.filter(data => data.query.folder === 'stories-carried-over').map(data => renderCarriedOverTable(data, jiraUrl)).join('');
+    const queries = projectExports.length ? `<footer class="query-list" data-query-list hidden><h2>Queries utilizadas</h2>${projectExports.map(data =>
+      `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('')}</footer>` : '';
+    const updates = statuses.filter(status => status.project === project);
+    const statusHtml = updates.length ? `<section class="report-section"><h3>Estado da atualização</h3><ul>${updates.map(status =>
+      `<li>${escapeHtml(status.folder)} — ${escapeHtml(status.attemptedAt)}: ${status.status === 'complete' ? 'atualizada' : status.status === 'partial' ? 'dados parciais' : status.previousData ? 'atualização falhou; dados anteriores preservados' : 'dados indisponíveis'}.</li>`).join('')}</ul></section>` : '';
+    const content = statusHtml + sprintSections + otherProduction + weekly + carried + queries;
+    return `<article class="panel project-report" data-project="${escapeHtml(project)}">
+      <div class="project-heading"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></div>
+      <div class="project-content">${content || '<p>Sem dados disponíveis nesta extração.</p>'}</div>
+    </article>`;
+  }))).join('');
   const values: Record<string, string> = {
+    WEEKLY_INTRO: (() => {
+      const period = reportWeek(reportSettings.weeklyPeriod);
+      return `<section class="panel weekly-intro"><div class="weekly-title" contenteditable="true" role="textbox" aria-label="Título e período do relatório semanal"><strong>QA WEEKLY REPORT | INTEGRAÇÃO — ${reportDate(period.start)} a ${reportDate(period.end)}</strong></div><div class="weekly-notes" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Informações do relatório semanal"></div></section>`;
+    })(),
+    PROJECT_CHOICES: choices,
+    EXECUTIVE_SUMMARY: `<section class="panel executive-summary"><h2>Resumo Executivo</h2>${[
+      ['highlights', 'Destaques da Semana', '✅', 'Adicionar destaque'],
+      ['attention', 'Pontos de Atenção', '⚠️', 'Adicionar ponto de atenção'],
+    ].map(([id, title, icon, action]) => `<section class="executive-group" data-executive-group="${id}" data-icon="${icon}"><h3>${title}</h3><div data-executive-items><div class="executive-item"><span class="executive-icon">${icon}</span><div class="executive-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${title}"></div><button type="button" data-remove-executive data-email-control>Remover</button></div></div><button type="button" data-add-executive data-email-control>${action}</button></section>`).join('')}</section>`,
+    EXECUTIVE_SCRIPT: await readFile(new URL('./executiveSummary.js', import.meta.url), 'utf8'),
+    RISKS: `<section class="panel risks-summary"><h2>⚠️ Riscos e Mitigações</h2><div class="table-scroll"><table><thead><tr><th>Risco</th><th>Mitigação</th><th data-email-control>Ações</th></tr></thead><tbody data-risk-items><tr><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Risco"></div></td><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mitigação"></div></td><td data-email-control><button type="button" data-remove-risk>Remover</button></td></tr></tbody></table></div><button type="button" data-add-risk data-email-control>Adicionar risco</button></section>`,
+    PROJECT_SCRIPT: await readFile(new URL('./projectSelection.js', import.meta.url), 'utf8'),
     EMAIL_SCRIPT: await readFile(new URL('./emailClipboard.js', import.meta.url), 'utf8'),
-    RUN: escapeHtml(runName), COUNT: String(exports.length), SECTIONS: sections + weeklySections + carriedSections || '<section class="panel">Exportação do âmbito QA indisponível.</section>',
-    QUERIES: queries,
+    RUN: escapeHtml(runName), COUNT: String(exports.length), SECTIONS:
+      (warnings.length ? `<section class="panel"><h2>Relatório parcial</h2><p>Algumas fontes não puderam ser lidas. Os restantes dados estão disponíveis.</p><ul>${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul></section>` : '') +
+      (sections || '<section class="panel">Exportação do âmbito QA indisponível.</section>'),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name] ?? '');
 }
 
-export async function generateReport(runDirectory: string): Promise<string> {
+export async function generateReport(runDirectory: string, runWarnings: string[] = []): Promise<string> {
   const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
   const files = await readdir(runDirectory, { recursive: true });
-  if (files.some(file => /\.xls$/i.test(file))) throw new Error('Esta execução contém .xls; o leitor atual suporta apenas .xlsx.');
-  const exports = await readExcelExports(runDirectory);
+  const warnings: string[] = [...runWarnings, ...files.filter(file => /\.xls$/i.test(file)).map(file => `${file}: formato .xls não suportado.`)];
+  const exports = await readExcelExports(runDirectory, message => warnings.push(message));
+  const statuses: QueryStatus[] = [];
+  for (const file of files.filter(file => path.basename(file) === 'status.json')) {
+    try { statuses.push(JSON.parse(await readFile(path.join(runDirectory, file), 'utf8'))); }
+    catch { warnings.push(`${file}: estado da consulta indisponível.`); }
+  }
+  for (const warning of warnings) logger.warn(warning);
   const directory = path.join(projectRoot, 'output', 'current');
   await mkdir(directory, { recursive: true });
   const report = path.join(directory, 'report.html');
-  await writeFile(report, await renderReport(exports, path.basename(runDirectory), directory), 'utf8');
+  await writeFile(report, await renderReport(exports, path.basename(runDirectory), directory, statuses, warnings), 'utf8');
   await writeFile(path.join(directory, 'report.json'), JSON.stringify({
-    run: path.basename(runDirectory), settings: reportSettings, metrics: buildSprintMetrics(exports), exports,
+    run: path.basename(runDirectory), settings: reportSettings, statuses, warnings, metrics: buildSprintMetrics(exports), exports,
     devStories: await weeklyResults(exports, 'dev'),
     quaStories: await weeklyResults(exports, 'qua'),
     carriedOver: exports.filter(data => data.query.folder === 'stories-carried-over').map(buildCarriedOverMetrics),

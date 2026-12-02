@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 ﻿import type { Page } from 'playwright';
 import type { Settings } from '../config/environment.js';
 import type { JiraQuery } from '../config/queries.js';
@@ -56,5 +57,5 @@ export async function executeJql(page: Page, query: JiraQuery, settings: Setting
       current.searchParams.get('jql')?.trim() !== query.jql.trim()) {
     throw new Error(`A página não corresponde à JQL de ${query.id}.`);
   }
-  console.log(`Pesquisa carregada: ${query.id}.`);
+  logger.debug(`Pesquisa carregada: ${query.id}.`);
 }

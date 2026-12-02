@@ -1,6 +1,7 @@
 import type { ExportData } from '../processors/excelProcessor.js';
 import { buildJql as buildScopeJql } from '../queries/stories-in-scope-qa/query.js';
 import type { WeeklyStoryVisit } from '../services/weeklyTestExecutions.js';
+import { sprints } from '../config/sprints.js';
 
 export function summarizeWeeklyPoints(visits: WeeklyStoryVisit[] | null, scopePoints: number | null) {
   const complete = visits !== null && visits.every(visit => visit.status === 'opened' &&
@@ -23,7 +24,8 @@ export function summarizeExport(data: ExportData | undefined) {
 export function buildSprintMetrics(exports: ExportData[]) {
   const groups = new Map<string, ExportData>();
   for (const data of exports) {
-    if (['stories-in-scope-qa', 'stories-by-sprint'].includes(data.query.folder)) {
+    if (['stories-in-scope-qa', 'stories-by-sprint', 'stories-percent-story-points',
+      'stories-with-tests', 'stories-without-tests'].includes(data.query.folder)) {
       const key = JSON.stringify([data.query.project, data.query.id]);
       if (!groups.has(key) || data.query.folder === 'stories-in-scope-qa') groups.set(key, data);
     }
@@ -54,7 +56,11 @@ export function buildSprintMetrics(exports: ExportData[]) {
     const gtrSource = find('stories-with-tests') ?? find('gtr-with-tests');
     const percent = (points: number | null) => points === null || coverageBase.points === null || coverageBase.points === 0
       ? null : points / coverageBase.points * 100;
+    const configured = sprints.find(project => project.project.trim() === base.query.project &&
+      project.sprintsID.some(sprint => String(sprint.id) === sprintId));
     return {
+      currentSprint: configured ? { currentSprint: `${configured.sprint}_${configured.currentSprintNumber}`,
+        sprintPrefix: configured.sprint, currentSprintNumber: configured.currentSprintNumber } : null,
       project: base.query.project, sprintId: /\bSprint\s*=\s*(\d+)/i.exec(base.query.jql)?.[1] ?? 'Não identificado',
       sprintNames: [...new Set(base.issues.flatMap(issue => (issue.fields.Sprint ?? '').split(',').map(value => value.trim()).filter(Boolean)))],
       scope, scopeSource, coverageBase, stories, features, storyPercentage, withTests, withoutTests, withTestsPercentage: percent(withTests.points),

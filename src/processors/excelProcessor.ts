@@ -19,7 +19,7 @@ export interface ExportData {
   issues: IssueRecord[];
   warnings: string[];
 }
-type Workbook = { file: string; sheets: { name: string; rows: string[][] }[] };
+type Workbook = { file: string; sheets: { name: string; rows: string[][] }[]; error?: string };
 
 export function parseIssueRows(rows: string[][]): Omit<ExportData, 'file' | 'query'> {
   const headerIndex = rows.findIndex(row => row.includes('Key') && row.includes('Summary'));
@@ -50,17 +50,25 @@ export function parseIssueRows(rows: string[][]): Omit<ExportData, 'file' | 'que
   return { headers, rows: records, issues: [...unique.values()], warnings: [...new Set(warnings)] };
 }
 
-export async function readExcelExports(directory: string): Promise<ExportData[]> {
+export async function readExcelExports(directory: string, onIssue?: (message: string) => void): Promise<ExportData[]> {
   const script = fileURLToPath(new URL('../../scripts/read-xlsx.ps1', import.meta.url));
   const { stdout } = await promisify(execFile)('powershell.exe', [
     '-NoProfile', '-NonInteractive', '-File', script, '-Directory', path.resolve(directory),
   ], { windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const workbooks = JSON.parse(stdout.replace(/^\uFEFF/, '')) as Workbook[];
-  if (!workbooks.length) throw new Error('Não existem ficheiros .xlsx nesta execução. O leitor atual não suporta .xls.');
-  return Promise.all(workbooks.map(async book => {
+  if (!workbooks.length && !onIssue) throw new Error('Não existem ficheiros .xlsx nesta execução. O leitor atual não suporta .xls.');
+  const results = await Promise.all(workbooks.map(async book => {
+    try {
+    if (book.error) throw new Error(book.error);
     const query = JSON.parse(await readFile(path.join(path.dirname(book.file), 'query.json'), 'utf8')) as JiraQuery;
     const sheet = book.sheets.find(sheet => sheet.name === 'Issue Navigator');
     if (!sheet) throw new Error(`Folha Issue Navigator ausente: ${book.file}`);
     return { file: book.file, query, ...parseIssueRows(sheet.rows) };
+    } catch (error) {
+      if (!onIssue) throw error;
+      onIssue(`${path.relative(directory, book.file)}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
   }));
+  return results.filter((result): result is ExportData => result !== null);
 }

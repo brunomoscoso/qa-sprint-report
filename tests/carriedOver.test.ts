@@ -17,12 +17,12 @@ function fixture(current = 2611): ExportData {
   ]) };
 }
 
-test('a sprint atual é a maior da query, mesmo com ordem ou metadados antigos invertidos', () => {
+test('sprint atual manual prevalece sobre a JQL; legado usa a JQL', () => {
   for (const pair of [[2610, 2611], [2611, 2610], [2701, 2612]]) {
     const data = fixture();
     data.query.jql = `sprint in ("TEAM_${pair[0]}") and sprint in ("TEAM_${pair[1]}")`;
     data.query.carriedOver = { currentSprint: 'TEAM_2610', sprintPrefix: 'TEAM', currentSprintNumber: 2610 };
-    assert.equal(buildCarriedOverMetrics(data).currentSprint, `TEAM_${Math.max(...pair)}`);
+    assert.equal(buildCarriedOverMetrics(data).currentSprint, 'TEAM_2610');
     delete data.query.carriedOver;
     assert.equal(buildCarriedOverMetrics(data).currentSprint, `TEAM_${Math.max(...pair)}`);
   }

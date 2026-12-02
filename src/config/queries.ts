@@ -21,7 +21,7 @@ export function getQueries(): JiraQuery[] {
 
 export function validateQueries(queries: JiraQuery[]): JiraQuery[] {
   const active = queries.filter((query) => query.enabled);
-  if (!active.length) throw new Error('Configure pelo menos uma query JQL ativa.');
+  if (!active.length) throw new Error('Nenhum projeto completo para executar. Preencha os parâmetros de pelo menos um projeto em src/config/sprints.ts.');
   const ids = new Set<string>();
   for (const query of active) {
     const key = `${query.folder}/${query.id}`.toLowerCase();

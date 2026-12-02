@@ -51,9 +51,9 @@ for (const environment of ['dev', 'qua'] as const) test(`${environment}: visita 
     } }, { ...parseIssueRows([['Key', 'Summary', 'Story Points'], ['SCOPE-1', 'Story', '80']]),
       file: 'scope.xlsx', query: { id: 'sprint-1', folder: 'stories-in-scope-qa', project: 'DEV', jql: buildJql('DEV', 1), enabled: true }
     }], 'test', directory);
-    assert.ok(html.includes(`Atividades em Ambiente ${environment.toUpperCase()} —`));
+    assert.ok(html.includes(`Atividades em Ambiente ${environment.toUpperCase()}`));
     assert.ok(html.includes('12,5%'));
-    assert.ok(html.includes('(10 × 100 / 80)'));
+    assert.ok(!html.includes('(10 × 100 / 80)'));
     assert.ok(html.includes('<th>TE</th><th>User story</th><th>SP</th>'));
     assert.ok(html.includes('href="https://jira.example.test/browse/DEV-1"'));
     assert.ok(html.includes('>TE-2</a>'));

@@ -9,7 +9,7 @@ test('cópia Outlook envia HTML inline, tabelas, links e texto, incluindo seleç
     const page = await browser.newPage();
     const script = await readFile(new URL('../src/reports/emailClipboard.js', import.meta.url), 'utf8');
     const template = await readFile(new URL('../src/reports/template.html', import.meta.url), 'utf8');
-    await page.setContent(template.replace('{{EMAIL_SCRIPT}}', script).replace('{{QUERIES}}', '')
+    await page.setContent(template.replace('{{EXECUTIVE_SCRIPT}}', '').replace('{{EXECUTIVE_SUMMARY}}', '').replace('{{RISKS}}', '').replace('{{WEEKLY_INTRO}}', '').replace('{{PROJECT_SCRIPT}}', '').replace('{{PROJECT_CHOICES}}', '').replace('{{EMAIL_SCRIPT}}', script).replace('{{QUERIES}}', '')
       .replace('{{SECTIONS}}', `<section class="panel"><h2>DEV</h2><div class="cards"><div class="card"><span>SP</span><strong>5</strong></div><div class="card accent"><span>US</span><strong>1</strong></div></div><div class="table-scroll"><table><thead><tr><th>Story</th><th>SP</th></tr></thead><tbody><tr><td><a href="https://jira.example.test/browse/US-1">US-1</a></td><td>5</td></tr><tr><td>US-2</td><td>3</td></tr></tbody></table></div></section>`));
     const original = await page.locator('#report-content').innerHTML();
     await page.evaluate(() => {

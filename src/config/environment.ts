@@ -11,11 +11,16 @@ function required(name: string): string {
   return value;
 }
 
-export function loadSettings() {
+export function loadJiraUrl(): string {
   const url = new URL(required('JIRA_URL'));
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
     throw new Error('JIRA_URL deve ser uma URL HTTPS base, sem credenciais, query ou fragmento.');
   }
+  return url.href.replace(/\/+$/, '');
+}
+
+export function loadSettings() {
+  const jiraUrl = loadJiraUrl();
   const { authIssue, delimiter, encoding, uiTimeout, downloadTimeout } = projectSettings;
   if (authIssue && !/^[A-Z][A-Z0-9_]*-\d+$/i.test(authIssue)) {
     throw new Error('Percurso de autenticação pendente: definir authIssue em src/config/project.ts, como no T2D.');
@@ -26,7 +31,7 @@ export function loadSettings() {
     throw new Error('Os tempos de espera em src/config/project.ts devem ser inteiros positivos.');
   }
   return {
-    jiraUrl: url.href.replace(/\/$/, ''),
+    jiraUrl,
     email: required('JIRA_LOGIN_EMAIL'),
     authIssue,
     delimiter,

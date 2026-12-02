@@ -9,11 +9,10 @@ import type {
 
 export function buildQuery(project: ProjectConfig): CarriedOverJqlQuery {
   validateProjects([project]);
-  const { currentSprintNumber: current, previousSprintNumber: previous } =
-    project;
+  const { currentSprintNumber: current, previousSprintNumber: previous } = project;
   if (current === undefined || previous === undefined || !project.sprint)
     throw new ConfigurationError(
-      'Configure as sprints atual e anterior neste projeto.',
+      'Configure o número e o prefixo da sprint atual neste projeto.',
     );
   const name = project.project.trim();
   const escapedName = name.replaceAll('\\', '\\\\').replaceAll('"', '\\"');

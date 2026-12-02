@@ -3,12 +3,84 @@
 <style>
 *{box-sizing:border-box}body{margin:0;padding:28px;background:#f4f6fa;color:#172b4d;font:14px/1.5 Arial,Helvetica,sans-serif}main{max-width:1440px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:28px 32px;margin-bottom:24px;border-radius:18px;background:linear-gradient(115deg,#142e57,#0052cc);color:white;box-shadow:0 10px 28px #172b4d14}h1{font-size:26px;margin:5px 0}header p{color:#e0ecff;margin:4px 0}.eyebrow{font-size:11px;font-weight:bold;letter-spacing:1.5px}header .eyebrow{color:#b9d6ff}.actions{display:flex;gap:10px;flex-wrap:wrap}button{padding:11px 16px;background:white;color:#0747a6;border:1px solid #c5d4eb;border-radius:9px;font:inherit;font-weight:bold;cursor:pointer}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #ffab00}.panel{background:white;border:1px solid #dfe5ef;border-radius:14px;margin:20px 0;padding:24px;box-shadow:0 3px 12px #172b4d06}.section-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}h2{font-size:19px;margin:4px 0 16px}.badge{background:#e9f2ff;color:#0747a6;border-radius:6px;padding:5px 9px;font-size:12px;white-space:nowrap}.metadata{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;border-top:1px solid #e5eaf2;padding-top:18px}.metadata span,.card>span{display:block;color:#5e6c84;font-size:12px}.metadata b{font-size:14px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}.card{padding:18px;background:#f4f8ff;border:1px solid #dce7f7;border-radius:10px}.card strong{font-size:32px;display:block;color:#0747a6;margin:4px 0}.card small{color:#5e6c84;font-size:11px}.accent{background:#e7f5ef;border-color:#cae6d8}.accent strong,.positive{color:#006644}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;background:#e9f0f9;color:#253858;padding:11px 12px}td{padding:10px 12px;border-bottom:1px solid #e4e9f1;vertical-align:top}tbody tr:nth-child(even){background:#f8faff}.summary{font-size:14px}.summary td:first-child{font-weight:bold}.summary td:not(:first-child){font-variant-numeric:tabular-nums}.note,.muted{color:#5e6c84;font-size:12px}a{color:#0052cc}summary{cursor:pointer;font-weight:bold;font-size:15px}summary .badge{margin-left:12px}.keys,pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#f4f6fa;padding:14px;border-radius:8px}.status{display:inline-block;background:#e9f2ff;color:#0747a6;border-radius:4px;padding:2px 7px;white-space:nowrap}.nowrap{white-space:nowrap}.notice{padding:14px 18px;border-left:4px solid #ffab00;background:#fff8e5;border-radius:5px;font-size:12px}.observations{min-height:70px;border:1px solid #b8c9e2;padding:14px;border-radius:8px}.observations:empty:before{content:'Adicionar observações para partilhar com a equipa…';color:#7a869a}footer{font-size:11px;color:#6b778c;margin:20px 0}#action-status{font-size:12px;color:#e0ecff}
 @media(max-width:800px){body{padding:12px}header{padding:22px;align-items:flex-start;flex-direction:column}.cards,.metadata{grid-template-columns:repeat(2,1fr)}.panel{padding:16px}.section-heading{align-items:flex-start;flex-direction:column}}@media(max-width:450px){.cards,.metadata{grid-template-columns:1fr}}@media print{body{padding:0;background:white}.actions,#action-status{display:none}header,.card,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}.panel{box-shadow:none;break-inside:avoid}.table-scroll{overflow:visible}details:not([open]){display:none}}
+.issue-link{color:#0747a6;font-weight:bold;text-decoration:underline;white-space:nowrap;display:inline-block}.issue-link:hover{color:#0052cc}.issue-links{line-height:2}
+[hidden]{display:none!important}
+.report-layout{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:20px;align-items:start}
+.project-picker{grid-column:2;grid-row:1;position:sticky;top:20px;margin:0;padding:16px;border-radius:12px}
+.project-picker fieldset{border:0;padding:0;margin:0;min-width:0}
+.project-picker legend{padding:0;font-size:16px;font-weight:bold}
+.project-picker .muted{margin:8px 0 12px;font-size:11px;line-height:1.5}
+.project-options{display:grid;gap:6px}
+.project-choice{display:flex;align-items:flex-start;gap:8px;padding:9px 8px;overflow-wrap:anywhere;cursor:pointer;font-size:12px;line-height:1.5;border-radius:6px}
+.project-choice:has(input:checked){background:#eaf2ff}
+.project-choice input{width:13px;height:13px;margin:2px 0 0;accent-color:#0052cc;flex-shrink:0}
+.project-choice span{min-width:0}
+.project-picker .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.project-picker button{min-height:28px;padding:5px 6px;border-radius:6px;font-size:10px;line-height:1.4;white-space:nowrap}
+.project-picker button:hover{background:#f0f5ff;border-color:#8baadd}
+#project-count{margin:12px 0 0;padding-top:10px;border-top:1px solid #e5eaf2;color:#5e6c84;font-size:11px}
+.report-body{grid-column:1;grid-row:1;min-width:0}
+#report-content>.panel:first-child,.report-body>#empty-project-selection{margin-top:0}
+h2{overflow-wrap:anywhere}input:focus-visible{outline:3px solid #ffab00}
+@media(max-width:800px){.report-layout{grid-template-columns:1fr;gap:16px}.project-picker{position:static;grid-column:auto;grid-row:auto}.report-body{grid-column:auto;grid-row:auto}.project-options{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.project-picker .actions{max-width:230px}}
+@media print{.project-picker{display:none}.report-layout{display:block}}
+.project-report{padding:0;overflow:hidden;border-color:#cdd9e9}
+.project-heading{padding:22px 24px;background:#edf3fc;border-bottom:1px solid #dce5f0}
+.project-heading .eyebrow{color:#5e6c84}.project-heading h2{margin:6px 0 0;font-size:20px}
+.project-content{padding:24px}.project-content h3{margin:0 0 12px;font-size:16px;color:#142e57}
+.project-content .section-heading h3{margin-bottom:0}.project-content .section-heading{margin-bottom:16px}
+.report-section{padding-top:24px;margin-top:24px;border-top:1px solid #dfe5ef}
+.project-content>.report-section:first-child{margin-top:0;padding-top:0;border-top:0}
+.sprint-group+.sprint-group{margin-top:28px;padding-top:24px;border-top:2px solid #cdd9e9}
+.project-content p{margin:8px 0 14px}.project-content .summary{font-size:13px}
+@media(max-width:800px){.project-report{padding:0}.project-heading,.project-content{padding:16px}.project-heading h2{font-size:18px}}
+@media print{.project-report{break-inside:auto;overflow:visible}.project-heading{break-after:avoid}.report-section{break-inside:auto}tr{break-inside:avoid}thead{display:table-header-group}}
+.query-picker-footer,.query-list{margin-top:16px;padding-top:16px;border-top:1px solid #e5eaf2}.query-list article h3{margin:16px 0 8px;font-size:13px}.query-list pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.weekly-title{color:#142e57;font-size:14px;margin-bottom:8px}.weekly-notes{min-height:80px;padding:12px;border:1px solid #b8c9e2;border-radius:10px;background:white;color:#142e57;font-size:12px;overflow-wrap:anywhere}.weekly-title:focus,.weekly-notes:focus{outline:2px solid #0052cc;outline-offset:2px}.executive-group+.executive-group{margin-top:24px}.executive-group h3{font-size:14px;margin:0 0 10px}.executive-item{margin-bottom:10px}.executive-icon{display:inline-block;margin-right:8px;vertical-align:top}.executive-text{display:inline-block;width:calc(100% - 130px);min-height:50px;padding:10px;border:1px solid #b8c9e2;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}.executive-text:focus{outline:2px solid #0052cc}.executive-group button{font-size:11px;padding:7px 10px}.executive-item button{margin-left:8px;color:#b42318}.executive-group>[data-add-executive]{margin-top:2px}@media print{[data-email-control]{display:none!important}.executive-text{border:0;width:calc(100% - 35px)}}@media(max-width:450px){.executive-text{width:calc(100% - 35px)}.executive-item button{margin:6px 0 0 28px}}.risk-text{min-height:50px;padding:10px;border:1px solid #b8c9e2;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}.risk-text:focus{outline:2px solid #0052cc}.risks-summary table{table-layout:fixed}.risks-summary th:first-child{width:35%}.risks-summary th:last-child{width:95px}.risks-summary button{font-size:11px;padding:7px 10px}.risks-summary>[data-add-risk]{margin-top:12px}.risks-summary [data-remove-risk]{color:#b42318}@media print{.risk-text{border:0}}/* Tipografia e editores alinhados com o relatório T2D. */
+body{background:#fff;font-size:11px;padding:clamp(12px,2vw,30px)}
+main{max-width:none}
+h1{font-size:14px}header p{font-size:11px}
+button{font-size:11px;padding:8px 12px;border-radius:7px}
+h2,.project-heading h2,.project-content h3{font-size:14px;color:#142e57;line-height:1.3}
+.project-heading{padding:16px}.project-content{padding:16px}
+.project-content .summary,.summary,table{font-size:11px}
+th,td{padding:6px 8px}
+.metadata b{font-size:11px}.metadata span,.card>span{font-size:11px}.card strong{font-size:24px}
+.weekly-intro,.executive-summary,.risks-summary{padding:0;border:0;border-radius:0;box-shadow:none;margin:0 0 30px;background:white}
+.weekly-title,.executive-summary h2,.risks-summary h2{color:#142e57;font-size:14px;margin:0 0 10px;line-height:1.3}
+.weekly-notes{font-size:11px;line-height:1.5;box-shadow:0 3px 12px #172b4d06}
+.executive-group h3{color:#142e57;font-size:12px;margin:0 0 8px}
+.executive-item{display:flex;align-items:center;gap:6px;margin-bottom:8px;min-width:0}
+.executive-icon{flex:0 0 auto;margin:0;font-size:11px}
+.executive-text,.risk-text{font:inherit;line-height:1.5;min-width:0;min-height:46px;padding:7px 8px;border:1px solid #cbd9ec;border-radius:8px;background:white;color:#172b4d;resize:vertical;overflow:auto}
+.executive-text{display:block;flex:1;width:auto}
+.executive-group button,.risks-summary button{font:inherit;line-height:1.5;padding:8px 12px;border:1px solid #b8c9e2;border-radius:7px;background:white;color:#0052cc;max-width:100%;white-space:normal}
+.executive-item button,.risks-summary [data-remove-risk]{flex-shrink:0;margin:0;padding:6px 8px;color:#ae2e24;border-color:#f1b5af}
+.executive-group button:hover,.risks-summary button:hover{background:#eaf2ff}
+.executive-item button:hover,.risks-summary [data-remove-risk]:hover{background:#ffedeb}
+.risks-summary table{font-size:11px;line-height:1.5;border-collapse:collapse;box-shadow:0 4px 16px #172b4d08}
+.risks-summary th{background:#244779;color:white;border:1px solid #244779}
+.risks-summary th:first-child{width:40%;border-top-left-radius:8px}
+.risks-summary th:last-child{width:80px;border-top-right-radius:8px}
+.risks-summary td{border:1px solid #dce5f0;padding:6px 8px;vertical-align:middle}
+@media screen and (max-width:600px){
+ .executive-item{flex-wrap:wrap}.executive-text{flex-basis:calc(100% - 24px)}.executive-item button{margin-left:20px}
+ .risks-summary table,.risks-summary tbody,.risks-summary tr,.risks-summary td{display:block;width:100%}
+ .risks-summary thead{display:none}.risks-summary tr{border:1px solid #dce5f0;margin-bottom:12px;border-radius:8px;overflow:hidden}
+ .risks-summary td{border:0}.risks-summary td:nth-child(1)::before{content:'Risco'}.risks-summary td:nth-child(2)::before{content:'Mitigação'}
+ .risks-summary td:nth-child(-n+2)::before{display:block;color:#142e57;font-weight:bold;margin-bottom:6px}
+ .risk-text{width:100%}.project-heading h2{font-size:14px}
+}
+@media print{.executive-text,.risk-text{border:0;resize:none}.executive-text{width:auto}}
 </style></head><body><main>
 <header><div><div class="eyebrow">QUALITY ASSURANCE · INTEGRAÇÃO</div><h1>Sprint Follow-up</h1><p>Âmbito, cobertura de testes e GTRs associados</p></div><div><div class="actions"><button id="copy">Copiar resumo</button><button id="save">Guardar HTML</button><button id="print">Imprimir / PDF</button></div><div id="action-status" role="status"></div></div></header>
-<div id="report-content">{{SECTIONS}}</div>
-<footer class="panel"><h2>Queries utilizadas</h2>{{QUERIES}}</footer></main>
+<div class="report-layout"><aside class="panel project-picker" aria-label="Seleção de projetos" data-email-control><fieldset><legend>Projetos</legend><p class="muted">Selecione os projetos a incluir no relatório.</p><div class="project-options">{{PROJECT_CHOICES}}</div><div class="actions"><button type="button" id="select-all-projects">Selecionar todos</button><button type="button" id="clear-projects">Limpar seleção</button></div><p id="project-count" role="status" aria-live="polite"></p></fieldset><div class="query-picker-footer"><label class="project-choice"><input type="checkbox" id="show-queries" aria-controls="report-content"><span>Mostrar queries utilizadas</span></label></div></aside><div class="report-body">
+<p id="empty-project-selection" class="panel" hidden>Nenhum projeto selecionado. Selecione um projeto na área lateral.</p>
+<div id="report-content">{{WEEKLY_INTRO}}{{EXECUTIVE_SUMMARY}}{{RISKS}}{{SECTIONS}}</div>
+</div></div></main>
 <script>
 document.getElementById('print').onclick=()=>window.print();
 document.getElementById('save').onclick=()=>{const blob=new Blob(['<!doctype html>'+document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='qa-sprint-follow-up.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+{{EXECUTIVE_SCRIPT}}
+{{PROJECT_SCRIPT}}
 {{EMAIL_SCRIPT}}
 </script></body></html>

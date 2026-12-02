@@ -50,27 +50,21 @@ export function validateProjects(
         `Projeto ${identifier}: o prefixo da sprint deve conter texto sem caracteres de controlo.`,
       );
     }
-    if (
-      project.currentSprintNumber !== undefined ||
-      project.previousSprintNumber !== undefined
-    ) {
+    if (project.currentSprintNumber !== undefined || project.previousSprintNumber !== undefined) {
       if (!hasText(project.sprint)) {
         throw new ConfigurationError(
           `Projeto ${identifier}: configure sprint para as sprints atual e anterior.`,
         );
       }
-      if (
-        ![project.currentSprintNumber, project.previousSprintNumber].every(
-          (number) =>
-            typeof number === 'number' &&
-            Number.isSafeInteger(number) &&
-            number > 0,
-        ) ||
-        project.currentSprintNumber === project.previousSprintNumber
-      ) {
-        throw new ConfigurationError(
-          `Projeto ${identifier}: configure os números da sprint atual e anterior juntos, como inteiros positivos diferentes.`,
-        );
+      for (const field of ['currentSprintNumber', 'previousSprintNumber'] as const) {
+        if (typeof project[field] !== 'number' || !Number.isSafeInteger(project[field]) || project[field] <= 0) {
+          throw new ConfigurationError(
+            `Projeto ${identifier}: configure ${field} como inteiro positivo.`,
+          );
+        }
+      }
+      if (project.currentSprintNumber === project.previousSprintNumber) {
+        throw new ConfigurationError('As sprints atual e anterior devem ser diferentes.');
       }
     }
     if (!Array.isArray(project.sprintsID)) {

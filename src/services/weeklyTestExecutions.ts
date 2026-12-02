@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 import type { Page } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -73,11 +74,11 @@ export async function visitWeeklyExecutionKeys(
   };
   await save();
   if (!visits.length) {
-    console.log(`${environment.toUpperCase()}: a exportação não contém Keys para visitar.`);
+    logger.info(`${environment.toUpperCase()}: a exportação não contém Keys para visitar.`);
     return;
   }
   await collectWithPages(searchPage.context(), visits, async (page, visit) => {
-      console.log(`${environment.toUpperCase()}: a abrir ${visit.key}`);
+      logger.debug(`${environment.toUpperCase()}: a abrir ${visit.key}`);
       try {
         const response = await page.goto(visit.url, { waitUntil: 'domcontentloaded', timeout: settings.uiTimeout });
         if (response && !response.ok()) throw new Error(`HTTP ${response.status()}`);
@@ -112,5 +113,5 @@ export async function visitWeeklyExecutionKeys(
         throw new Error(`Não foi possível processar o link ${environment.toUpperCase()} ${visit.key}: ${visit.error}`, { cause: error });
       }
   }, projectSettings.extractionConcurrency);
-    console.log(`${environment.toUpperCase()}: ${visits.length} links verificados; ${visits.filter(visit => visit.fieldsStatus === 'extracted').length} stories com pontos extraídos.`);
+    logger.info(`${environment.toUpperCase()}: ${visits.length} links verificados; ${visits.filter(visit => visit.fieldsStatus === 'extracted').length} stories com pontos extraídos.`);
 }

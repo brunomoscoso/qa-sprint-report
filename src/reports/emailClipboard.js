@@ -31,7 +31,7 @@ function createEmailClipboardHtml(source, selectedRange) {
     content = document.createElement('div');
     content.appendChild(range.cloneContents());
   }
-  content.querySelectorAll('script, button, [data-email-control]').forEach(element => element.remove());
+  content.querySelectorAll('script, button, [data-email-control], [hidden]').forEach(element => element.remove());
   content.querySelectorAll('.table-scroll').forEach(element => element.replaceWith(...element.childNodes));
   function table() {
     const result = document.createElement('table');
@@ -101,7 +101,7 @@ function createEmailClipboardHtml(source, selectedRange) {
     // CSSStyleDeclaration elimina propriedades MSO desconhecidas pelo navegador.
     element.setAttribute('style', element.style.cssText + ';mso-table-lspace:0pt;mso-table-rspace:0pt;');
   });
-  content.style.cssText = 'font:14px/1.5 Arial,Helvetica,sans-serif;color:#172b4d;background-color:white;width:100%;';
+  content.style.cssText = 'font:11px/1.5 Arial,Helvetica,sans-serif;color:#172b4d;background-color:white;width:100%;';
   content.setAttribute('data-olk-copy-source', 'MessageBody');
   return content.outerHTML;
 }
