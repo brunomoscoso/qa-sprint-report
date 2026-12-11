@@ -82,7 +82,7 @@ function createEmailClipboardHtml(source, selectedRange) {
   });
   content.querySelectorAll('h2').forEach(title => {
     title.style.margin = '0';
-    title.after(spacer(10));
+    if (!title.closest('.project-heading')) title.after(spacer(10));
   });
   content.querySelectorAll('.panel').forEach(panel => {
     const result = table();

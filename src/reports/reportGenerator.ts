@@ -109,11 +109,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
   const sections = (await Promise.all(projects.map(async project => {
     const config = sprints.find(config => config.project.trim() === project);
     const progress = config ? sprintProgress(config, now) : null;
-    const progressHtml = progress ? `<div class="cards sprint-timeline" aria-label="Período e progresso da sprint">
-      <div class="card"><span>Início da sprint</span><strong>${reportDate(progress.start)}</strong></div>
-      <div class="card"><span>Fim da sprint</span><strong>${reportDate(progress.end)}</strong></div>
-      <div class="card ${progress.percentage === 100 ? 'accent' : 'sprint-in-progress'}"><span>Tempo decorrido</span><strong>Sprint a ${progress.percentage}%</strong><small>Em ${reportDate(progress.reportDate)}</small></div>
-    </div>` : '';
+    const progressHtml = progress ? `<div class="sprint-details">Sprint: ${reportDate(progress.start)} a ${reportDate(progress.end)}<br><span aria-hidden="true" style="font-size:14px;line-height:1;vertical-align:middle;color:${progress.percentage === 100 ? '#00875a' : '#d9a400'}">●</span> <b>Sprint a ${progress.percentage}%</b> · Em ${reportDate(progress.reportDate)}</div>` : '';
     const projectExports = exports.filter(data => data.query.project === project);
     const projectSummaries = summaries.filter(item => item.group.project === project);
     const production = projectExports.filter(data => data.query.folder === 'stories-ready-for-production');
@@ -130,7 +126,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
       `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('')}</footer>` : '';
     const content = sprintSections + otherProduction + weekly + carried + queries;
     return `<article class="panel project-report" data-project="${escapeHtml(project)}">
-      <div class="project-heading"><div class="project-title"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></div>${progressHtml}</div>
+      <div class="project-heading"><table class="project-heading-layout" role="presentation"><tbody><tr><td class="project-title"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></td><td class="project-sprint" align="right">${progressHtml}</td></tr></tbody></table></div>
       <div class="project-content">${content || '<p>Sem dados disponíveis nesta extração.</p>'}</div>
     </article>`;
   }))).join('');

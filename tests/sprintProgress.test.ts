@@ -26,9 +26,8 @@ test('mostra o período e progresso de cada projeto na data do relatório', asyn
   const html = await renderReport([], 'test', '.', [], [], now);
   for (const config of sprints) {
     const progress = sprintProgress(config, now);
-    assert.ok(html.includes(`<span>Início da sprint</span><strong>${reportDate(config.sprintStart)}</strong>`));
-    assert.ok(html.includes(`<span>Fim da sprint</span><strong>${reportDate(config.sprintEnd)}</strong>`));
+    assert.ok(html.includes(`Sprint: ${reportDate(config.sprintStart)} a ${reportDate(config.sprintEnd)}`));
     assert.ok(html.includes(`Sprint a ${progress.percentage}%`));
   }
-  assert.ok(html.includes('<small>Em 11/12/2026</small>'));
+  assert.ok(html.includes('Em 11/12/2026'));
 });
