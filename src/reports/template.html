@@ -60,7 +60,9 @@ th,td{padding:6px 8px}
 .risks-summary table{font-size:11px;line-height:1.5;border-collapse:collapse;box-shadow:0 4px 16px #172b4d08}
 .risks-summary th{background:#244779;color:white;border:1px solid #244779}
 .risks-summary th:first-child{width:40%;border-top-left-radius:8px}
-.risks-summary th:last-child{width:80px;border-top-right-radius:8px}
+.risks-summary th:last-child{width:60%;border-top-right-radius:8px}
+.risk-edit{display:flex;align-items:center;gap:8px;min-width:0}
+.risk-edit .risk-text{flex:1;min-width:0}
 .risks-summary td{border:1px solid #dce5f0;padding:6px 8px;vertical-align:middle}
 @media screen and (max-width:600px){
  .executive-item{flex-wrap:wrap}.executive-text{flex-basis:calc(100% - 24px)}.executive-item button{margin-left:20px}
@@ -86,6 +88,8 @@ th,td{padding:6px 8px}
 .project-heading-layout .project-title{width:55%;padding-right:16px}
 .project-heading-layout .project-sprint{width:45%;text-align:right}
 .sprint-details{font-size:10px;line-height:1.6;color:#172b4d;text-align:right}
+[data-remove-executive],[data-remove-risk]{min-width:30px;min-height:30px}
+[data-remove-executive]::before,[data-remove-risk]::before{content:'';display:inline-block;width:15px;height:15px;vertical-align:middle;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ae2e24' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7'/%3E%3C/svg%3E")}
 </style></head><body><main>
 <header><div><div class="eyebrow">QUALITY ASSURANCE · INTEGRAÇÃO</div><h1>Sprint Follow-up</h1><p>Âmbito, cobertura de testes e GTRs associados</p></div><div><div class="actions"><button id="copy">Copiar resumo</button><button id="save">Guardar HTML</button><button id="print">Imprimir / PDF</button></div><div id="action-status" role="status"></div></div></header>
 <div class="report-layout"><aside class="panel project-picker" aria-label="Seleção de projetos" data-email-control><fieldset><legend>Projetos</legend><p class="muted">Selecione os projetos a incluir no relatório.</p><div class="project-options">{{PROJECT_CHOICES}}</div><div class="actions"><button type="button" id="select-all-projects">Selecionar todos</button><button type="button" id="clear-projects">Limpar seleção</button></div><p id="project-count" role="status" aria-live="polite"></p></fieldset><div class="query-picker-footer"><label class="project-choice"><input type="checkbox" id="show-queries" aria-controls="report-content"><span>Mostrar queries utilizadas</span></label></div></aside><div class="report-body">

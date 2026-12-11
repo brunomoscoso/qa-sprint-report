@@ -19,14 +19,18 @@
       cell.appendChild(text);
       row.appendChild(cell);
     }
-    const actions = document.createElement('td');
-    actions.setAttribute('data-email-control', '');
+    const actions = document.createElement('div');
+    actions.className = 'risk-edit';
+    const mitigation = row.lastElementChild;
+    actions.appendChild(mitigation.firstElementChild);
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = 'Remover';
+    remove.setAttribute('aria-label', 'Remover');
+    remove.title = 'Remover';
     remove.setAttribute('data-remove-risk', '');
+    remove.setAttribute('data-email-control', '');
     actions.appendChild(remove);
-    row.appendChild(actions);
+    mitigation.appendChild(actions);
     risks.querySelector('[data-risk-items]').appendChild(row);
     row.querySelector('[contenteditable]').focus();
   });
@@ -48,7 +52,8 @@
       text.setAttribute('aria-label', group.querySelector('h3').textContent);
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.textContent = 'Remover';
+      remove.setAttribute('aria-label', 'Remover');
+      remove.title = 'Remover';
       remove.setAttribute('data-remove-executive', '');
       remove.setAttribute('data-email-control', '');
       row.append(text, remove);
