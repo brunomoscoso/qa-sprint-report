@@ -4,7 +4,7 @@ import { parseIssueRows, type ExportData } from '../src/processors/excelProcesso
 import { buildCarriedOverMetrics } from '../src/reports/carriedOverMetrics.js';
 import { renderReport } from '../src/reports/reportGenerator.js';
 
-function fixture(current = 2611): ExportData {
+function fixture(current: string | number = 2611): ExportData {
   return { file: 'carried.xlsx', query: { id: 'carried', folder: 'stories-carried-over', project: 'Project', enabled: true,
     jql: `sprint in ("TEAM_${current}") and sprint in ("TEAM_2610")`,
     carriedOver: { currentSprint: `TEAM_${current}`, sprintPrefix: 'TEAM', currentSprintNumber: current },
@@ -16,6 +16,21 @@ function fixture(current = 2611): ExportData {
     ['BUG-1', 'Bug', 'Bug', '99', 'TEAM_2609'],
   ]) };
 }
+
+test('preserva underscores e ordena os segmentos numericamente', async () => {
+  const data = fixture('2612_10');
+  data.query.jql = 'sprint in ("TEAM_2612_10") and sprint in ("TEAM_2612_9")';
+  Object.assign(data, parseIssueRows([['Key', 'Summary', 'T', 'Story Points', 'Sprint'],
+    ['US-1', 'Story', 'Story', '3', 'TEAM_2612_10, TEAM_2612_9, TEAM_2611_03'],
+    ['US-2', 'Story', 'Story', '2', 'TEAM_2612_10, TEAM_2612_9'],
+  ]));
+  const result = buildCarriedOverMetrics(data);
+  assert.equal(result.currentSprint, 'TEAM_2612_10');
+  assert.deepEqual(result.groups.map(group => group.sprint), ['TEAM_2611_03', 'TEAM_2612_9']);
+  delete data.query.carriedOver;
+  assert.deepEqual(buildCarriedOverMetrics(data), result);
+  assert.ok((await renderReport([data], 'test', '.')).includes('TEAM_2611_03'));
+});
 
 test('sprint atual manual prevalece sobre a JQL; legado usa a JQL', () => {
   for (const pair of [[2610, 2611], [2611, 2610], [2701, 2612]]) {

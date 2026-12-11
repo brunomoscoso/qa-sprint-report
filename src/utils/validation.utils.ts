@@ -57,13 +57,15 @@ export function validateProjects(
         );
       }
       for (const field of ['currentSprintNumber', 'previousSprintNumber'] as const) {
-        if (typeof project[field] !== 'number' || !Number.isSafeInteger(project[field]) || project[field] <= 0) {
+        const value = project[field];
+        if (!(typeof value === 'number' && Number.isSafeInteger(value) && value > 0) &&
+          !(typeof value === 'string' && /^[a-z0-9]+(?:[_-][a-z0-9]+)*$/i.test(value))) {
           throw new ConfigurationError(
-            `Projeto ${identifier}: configure ${field} como inteiro positivo.`,
+            `Projeto ${identifier}: configure ${field} como inteiro positivo ou texto com letras, numeros, _ ou -.`,
           );
         }
       }
-      if (project.currentSprintNumber === project.previousSprintNumber) {
+      if (String(project.currentSprintNumber) === String(project.previousSprintNumber)) {
         throw new ConfigurationError('As sprints atual e anterior devem ser diferentes.');
       }
     }

@@ -7,8 +7,8 @@ export interface ProjectConfig {
   project: string;
   sprint?: string;
   sprintsID: SprintConfig[];
-  currentSprintNumber?: number;
-  previousSprintNumber?: number;
+  currentSprintNumber?: number | string;
+  previousSprintNumber?: number | string;
 }
 
 interface QueryBase {

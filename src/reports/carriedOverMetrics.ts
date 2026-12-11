@@ -1,5 +1,6 @@
 import type { ExportData } from '../processors/excelProcessor.js';
 import { currentSprintFromJql } from '../utils/sprintReference.js';
+import { compareSprintIdentifiers } from '../utils/sprintIdentifier.js';
 
 export function buildCarriedOverMetrics(data: ExportData) {
   // Os metadados guardam a sprint atual preenchida manualmente.
@@ -16,24 +17,24 @@ export function buildCarriedOverMetrics(data: ExportData) {
     }
     issues.set(key, issue);
   }
-  const groups = new Map<string, { sprint: string; order: number; count: number; points: number; missingPoints: number; keys: string[] }>();
+  const groups = new Map<string, { sprint: string; order: string | null; count: number; points: number; missingPoints: number; keys: string[] }>();
   for (const issue of issues.values()) {
     const previous = [...issue.sprints].flatMap(sprint => {
       if (!config || !sprint.startsWith(`${config.sprintPrefix}_`)) return [];
       const suffix = sprint.slice(config.sprintPrefix.length + 1);
-      if (!/^\d+$/.test(suffix)) return [];
-      const order = Number(suffix);
-      return order < config.currentSprintNumber ? [{ sprint, order }] : [];
-    }).sort((a, b) => a.order - b.order)[0];
+      if (!/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/i.test(suffix)) return [];
+      return compareSprintIdentifiers(suffix, config.currentSprintNumber) < 0 ? [{ sprint, order: suffix }] : [];
+    }).sort((a, b) => compareSprintIdentifiers(a.order, b.order))[0];
     const sprint = previous?.sprint ?? 'Sprint anterior por identificar';
-    const group = groups.get(sprint) ?? { sprint, order: previous?.order ?? Infinity, count: 0, points: 0, missingPoints: 0, keys: [] };
+    const group = groups.get(sprint) ?? { sprint, order: previous?.order ?? null, count: 0, points: 0, missingPoints: 0, keys: [] };
     group.count++;
     group.points += issue.points ?? 0;
     group.missingPoints += issue.points === null ? 1 : 0;
     group.keys.push(issue.key);
     groups.set(sprint, group);
   }
-  const rows = [...groups.values()].sort((a, b) => a.order - b.order);
+  const rows = [...groups.values()].sort((a, b) => a.order === null ? (b.order === null ? 0 : 1)
+    : b.order === null ? -1 : compareSprintIdentifiers(a.order, b.order));
   return { project: data.query.project, currentSprint: config?.currentSprint ?? null,
     count: issues.size, points: rows.reduce((sum, row) => sum + row.points, 0),
     missingPoints: rows.reduce((sum, row) => sum + row.missingPoints, 0), groups: rows,

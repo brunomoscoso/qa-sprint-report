@@ -8,7 +8,7 @@ export interface JiraQuery {
   project: string;
   jql: string;
   enabled: boolean;
-  carriedOver?: { currentSprint: string; sprintPrefix: string; currentSprintNumber: number };
+  carriedOver?: { currentSprint: string; sprintPrefix: string; currentSprintNumber: number | string };
 }
 
 /**

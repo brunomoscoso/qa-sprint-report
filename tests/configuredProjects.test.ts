@@ -9,6 +9,17 @@ const complete = {
   sprintStart: '2026-12-01', sprintEnd: '2026-12-15',
 };
 
+test('aceita identificadores de texto em todos os projetos', () => {
+  const projects = ['Projeto A', 'Projeto B', 'Projeto C'].map(project => ({ ...complete,
+    project, currentSprintNumber: '2612_01', previousSprintNumber: '2611_03' }));
+  const queries = validateQueries(buildQueries(projects));
+  assert.equal(queries.length, 24);
+  for (const project of projects) {
+    const carried = queries.find(query => query.project === project.project && query.folder === 'stories-carried-over')!;
+    assert.ok(carried.jql.includes('sprint in ("TEAM_2612_01") and sprint in ("TEAM_2611_03")'));
+  }
+});
+
 test('executa apenas projetos completos numa configuração mista', () => {
   const incomplete = Object.keys(complete).map(field => ({ ...complete, [field]: undefined }));
   const queries = validateQueries(buildQueries([

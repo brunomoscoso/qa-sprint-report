@@ -9,7 +9,7 @@ import { buildQuery as buildQua } from '../src/queries/weekly-test-executions-qu
 import { buildQuery as buildCarried } from '../src/queries/stories-carried-over/query.js';
 
 test('usa os dois numeros manuais sem calcular a sprint anterior', () => {
-  for (const current of [2, 2610, 2611]) {
+  for (const current of [2, 2610, 2611, '2612_01', '2612-A']) {
     const config = { ...sprints[0]!, currentSprintNumber: current, previousSprintNumber: 2700 };
     const query = buildCarried({ ...config, sprintsID: [...config.sprintsID] });
     assert.deepEqual(query.sprintPair, {
