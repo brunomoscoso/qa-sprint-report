@@ -46,7 +46,7 @@ test('preenche e clica Search, aguarda a atualização e rejeita erros de JQL', 
     await executeJql(page, { ...query, jql: 'project = "Example" AND Sprint = 2' }, settings);
     assert.equal(new URL(page.url()).searchParams.get('jql'), 'project = "Example" AND Sprint = 2');
     assert.equal(await page.locator('tbody').innerText(), 'NEW-1');
-    await assert.rejects(executeJql(page, { ...query, jql: 'invalid' }, settings), /Jira apresentou um erro/);
+    await assert.rejects(executeJql(page, { ...query, jql: 'invalid' }, settings), /Jira apresentou um erro.*Invalid JQL/);
   } finally {
     await browser.close();
   }

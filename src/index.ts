@@ -46,30 +46,42 @@ async function main(): Promise<void> {
         const status = await runQueryAttempt(directory, query, async (queryDirectory, dataReady) => {
           // Uma página por tentativa evita reutilizar menus ou páginas em erro.
           const page = await session!.page.context().newPage();
+          let stage = 'Pesquisa JQL';
           try {
             await executeJql(page, query, settings);
+            stage = 'Configuração das colunas';
             await ensureRequiredColumns(page, settings);
+            stage = 'Download Excel';
             const file = await downloadTestRuns(page, query.id, queryDirectory, settings);
+            stage = 'Leitura do Excel';
             await readExcelExports(file);
             dataReady();
             if (query.folder === 'weekly-test-executions-dev' || query.folder === 'weekly-test-executions-qua') {
+              stage = 'Extração de Story Points';
               await visitWeeklyTestExecutions(page, file, settings, query.folder === 'weekly-test-executions-dev' ? 'dev' : 'qua');
             }
+          } catch (error) {
+            throw new Error(`${stage}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
           } finally { await page.close().catch(() => {}); }
         }, { maxAttempts: 3, onRetry: (attempt, total, error) => {
-          logger.warn(`${label} | Nova tentativa ${attempt}/${total}`);
+          logger.warn(`${label} | Nova tentativa ${attempt}/${total} | ${error.split('\n')[0]}`);
           logger.debug(error);
         } });
         if (status.status === 'complete') completed++;
         else {
           failed++;
-          logger.warn(`${label}: ${status.error}`);
+          const impact = status.status === 'partial' ? 'Extração parcial; Excel disponível.'
+            : status.previousData ? 'Dados anteriores preservados.' : 'Sem dados disponíveis para esta consulta.';
+          logger.warn(`${label} | ${status.error?.split('\n')[0]} | ${impact}`);
+          logger.info(`JQL | ${query.jql}`);
+          logger.debug(status.error ?? '');
         }
       } catch (error) {
         failed++;
         const message = `${label}: ${error instanceof Error ? error.message : 'Erro desconhecido.'}`;
         runWarnings.push(message);
         logger.error(message);
+        logger.info(`JQL | ${query.jql}`);
       }
     }
   } catch (error) {

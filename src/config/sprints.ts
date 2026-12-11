@@ -21,7 +21,7 @@ export const projectConfigs: readonly Partial<SprintConfig>[] = [
   },
   {
     project: 'ITMF_INTEGRAÇÃO_NTT_MFINTC', 
-    sprint: 'ITMF_INTEGRAÇÃO_NTT',
+    sprint: 'ITMF_INT_NTT',
     sprintsID: [{ id: 4696 }], 
     currentSprintNumber: '2612', 
     previousSprintNumber: '2611', 

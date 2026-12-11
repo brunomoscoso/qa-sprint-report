@@ -46,6 +46,8 @@ export async function visitWeeklyTestExecutions(
   }
   if (!data.headers.includes('Links')) throw new Error(`Coluna Links ausente na exportação ${environment.toUpperCase()}.`);
   const links = weeklyLinkedKeys(data.rows);
+  const withoutLinks = data.issues.filter(row => !weeklyLinkedKeys([row]).size).length;
+  if (withoutLinks) logger.warn(`${data.query.project} | ${environment.toUpperCase()} | ${withoutLinks} de ${data.issues.length} execuções sem links de issues reconhecidos; não foi possível procurar as stories associadas.`);
   await visitWeeklyExecutionKeys(searchPage, [...links.keys()], path.dirname(file), settings, links, environment);
 }
 
@@ -77,7 +79,8 @@ export async function visitWeeklyExecutionKeys(
     logger.info(`${environment.toUpperCase()}: a exportação não contém Keys para visitar.`);
     return;
   }
-  await collectWithPages(searchPage.context(), visits, async (page, visit) => {
+  try {
+    await collectWithPages(searchPage.context(), visits, async (page, visit) => {
       logger.debug(`${environment.toUpperCase()}: a abrir ${visit.key}`);
       try {
         const response = await page.goto(visit.url, { waitUntil: 'domcontentloaded', timeout: settings.uiTimeout });
@@ -110,8 +113,15 @@ export async function visitWeeklyExecutionKeys(
         visit.status = 'failed';
         visit.error = error instanceof Error ? error.message : 'Erro desconhecido';
         await save();
-        throw new Error(`Não foi possível processar o link ${environment.toUpperCase()} ${visit.key}: ${visit.error}`, { cause: error });
+        throw new Error(`Não foi possível processar o link ${environment.toUpperCase()} ${visit.key} (${visit.url}): ${visit.error}`, { cause: error });
       }
   }, projectSettings.extractionConcurrency);
-    logger.info(`${environment.toUpperCase()}: ${visits.length} links verificados; ${visits.filter(visit => visit.fieldsStatus === 'extracted').length} stories com pontos extraídos.`);
+  } finally {
+    const missing = visits.filter(visit => visit.fieldsStatus === 'missing-points').length;
+    const failed = visits.filter(visit => visit.status === 'failed').length;
+    const pending = visits.filter(visit => visit.status === 'pending').length;
+    const summary = `${environment.toUpperCase()}: ${visits.filter(visit => visit.status === 'opened').length}/${visits.length} links verificados; ${visits.filter(visit => visit.fieldsStatus === 'extracted').length} stories com pontos extraídos`;
+    if (missing || failed || pending) logger.warn(`${summary}; ${missing} sem Story Points, ${failed} falhas, ${pending} por visitar.`);
+    else logger.info(`${summary}.`);
+  }
 }

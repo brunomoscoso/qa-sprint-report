@@ -50,7 +50,9 @@ export async function executeJql(page: Page, query: JiraQuery, settings: Setting
     throw new Error(`Não foi possível detetar os resultados de ${query.id}. Verifique os seletores de resultados/carregamento em src/config/selectors.ts. ${error instanceof Error ? error.message : ''}`, { cause: error });
   }
   if (await page.locator(SEARCH_SELECTORS.error).filter({ visible: true }).count()) {
-    throw new Error(`O Jira apresentou um erro na pesquisa ${query.id}.`);
+    const messages = await page.locator(SEARCH_SELECTORS.error).filter({ visible: true }).allTextContents();
+    const detail = [...new Set(messages.map(message => message.replace(/\s+/g, ' ').trim()).filter(Boolean))].join('; ');
+    throw new Error(`O Jira apresentou um erro na pesquisa ${query.id}: ${detail.slice(0, 600) || 'sem mensagem visível'}`);
   }
   const current = new URL(page.url());
   if (current.origin !== url.origin || current.pathname !== url.pathname ||

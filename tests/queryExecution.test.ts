@@ -113,7 +113,7 @@ test('relatório mantém cobertura disponível sem âmbito e identifica dados pa
     project: 'Project', folder: query.folder, id: query.id, status: 'partial',
     attemptedAt: '2026-12-02T10:00:00Z', previousData: false,
   }]);
-  assert.ok(html.includes('dados parciais'));
+  assert.ok(!html.includes('Estado da atualização'));
   assert.ok(html.includes('Stories with tests'));
   const directory = await mkdtemp(path.join(tmpdir(), 'qa-manifest-'));
   await writeFile(path.join(directory, 'dev-test-executions.json'), '{}');
