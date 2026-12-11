@@ -121,10 +121,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
     const carried = projectExports.filter(data => data.query.folder === 'stories-carried-over').map(data => renderCarriedOverTable(data, jiraUrl)).join('');
     const queries = projectExports.length ? `<footer class="query-list" data-query-list hidden><h2>Queries utilizadas</h2>${projectExports.map(data =>
       `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('')}</footer>` : '';
-    const updates = statuses.filter(status => status.project === project);
-    const statusHtml = updates.length ? `<section class="report-section"><h3>Estado da atualização</h3><ul>${updates.map(status =>
-      `<li>${escapeHtml(status.folder)} — ${escapeHtml(status.attemptedAt)}: ${status.status === 'complete' ? 'atualizada' : status.status === 'partial' ? 'dados parciais' : status.previousData ? 'atualização falhou; dados anteriores preservados' : 'dados indisponíveis'}.</li>`).join('')}</ul></section>` : '';
-    const content = statusHtml + sprintSections + otherProduction + weekly + carried + queries;
+    const content = sprintSections + otherProduction + weekly + carried + queries;
     return `<article class="panel project-report" data-project="${escapeHtml(project)}">
       <div class="project-heading"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></div>
       <div class="project-content">${content || '<p>Sem dados disponíveis nesta extração.</p>'}</div>
