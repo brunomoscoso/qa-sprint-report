@@ -11,6 +11,7 @@ import { buildCarriedOverMetrics } from './carriedOverMetrics.js';
 import { reportWeek, reportDate } from '../utils/reportWeek.js';
 import type { QueryStatus } from '../utils/queryAttempt.js';
 import { logger } from '../utils/logger.js';
+import { sprintProgress } from '../utils/sprintProgress.js';
 
 function renderProductionTable(data: ExportData, jiraUrl: string | null, metrics: ReturnType<typeof buildSprintMetrics>): string {
   const statuses = new Map([
@@ -91,12 +92,11 @@ export const escapeHtml = (value: unknown): string => String(value ?? '').replac
 const number = (value: number | null) => value === null ? 'Por definir' : value.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
 const percentage = (value: number | null) => value === null ? '—' : `${number(value)}%`;
 export async function renderReport(exports: ExportData[], runName: string, outputDirectory: string,
-  statuses: QueryStatus[] = [], warnings: string[] = []): Promise<string> {
+  statuses: QueryStatus[] = [], warnings: string[] = [], now = new Date()): Promise<string> {
   const jiraUrl = process.env.JIRA_URL?.trim() ? loadJiraUrl() : null;
-  const metrics = buildSprintMetrics(exports);
+  const metrics = buildSprintMetrics(exports, now);
   const summaries = metrics.map(group => ({ group, html: `<section class="sprint-summary">
     <div class="section-heading"><h3>Âmbito e cobertura de testes</h3><span class="badge">Sprint ID ${escapeHtml(group.sprintId)}</span></div>
-    <div class="metadata"><div><span>Data de entrega</span><b>${escapeHtml(reportSettings.deliveryDate ?? 'Por definir')}</b></div><div><span>Start date</span><b>${escapeHtml(reportSettings.sprintStart ?? 'Por definir')}</b></div><div><span>End date</span><b>${escapeHtml(reportSettings.sprintEnd ?? 'Por definir')}</b></div><div><span>Duração / dias decorridos</span><b>Por definir</b></div></div>
     <div class="cards"><div class="card"><span>US no âmbito Q&amp;T</span><strong>${number(group.scope.count)}</strong></div><div class="card"><span>Story Points no âmbito</span><strong>${number(group.scope.points)}</strong></div><div class="card accent"><span>GTRs únicos ligados</span><strong>${group.gtrs === null ? '—' : group.gtrs.length}</strong></div></div>
     <div class="table-scroll"><table class="summary"><thead><tr><th>Sprint</th><th>Indicador</th><th>User stories / requisitos</th><th>Story Points</th><th>Percentagem de SP</th></tr></thead><tbody>
     <tr><td>${escapeHtml(group.currentSprint?.currentSprintNumber ?? 'Por definir')}</td><td>Stories — in Scope QA</td><td>${number(group.scope.count)}</td><td>${number(group.scope.points)}</td><td><b>${percentage(group.storyPercentage)}</b></td></tr>
@@ -107,6 +107,13 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
   const projects = [...new Set([...sprints.map(config => config.project.trim()), ...exports.map(data => data.query.project)])];
   const choices = projects.map(project => `<label class="project-choice"><input type="checkbox" data-project-toggle value="${escapeHtml(project)}" checked aria-controls="report-content"><span>${escapeHtml(project)}</span></label>`).join('');
   const sections = (await Promise.all(projects.map(async project => {
+    const config = sprints.find(config => config.project.trim() === project);
+    const progress = config ? sprintProgress(config, now) : null;
+    const progressHtml = progress ? `<div class="cards sprint-timeline" aria-label="Período e progresso da sprint">
+      <div class="card"><span>Início da sprint</span><strong>${reportDate(progress.start)}</strong></div>
+      <div class="card"><span>Fim da sprint</span><strong>${reportDate(progress.end)}</strong></div>
+      <div class="card ${progress.percentage === 100 ? 'accent' : 'sprint-in-progress'}"><span>Tempo decorrido</span><strong>Sprint a ${progress.percentage}%</strong><small>Em ${reportDate(progress.reportDate)}</small></div>
+    </div>` : '';
     const projectExports = exports.filter(data => data.query.project === project);
     const projectSummaries = summaries.filter(item => item.group.project === project);
     const production = projectExports.filter(data => data.query.folder === 'stories-ready-for-production');
@@ -123,22 +130,22 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
       `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('')}</footer>` : '';
     const content = sprintSections + otherProduction + weekly + carried + queries;
     return `<article class="panel project-report" data-project="${escapeHtml(project)}">
-      <div class="project-heading"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></div>
+      <div class="project-heading"><div class="project-title"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></div>${progressHtml}</div>
       <div class="project-content">${content || '<p>Sem dados disponíveis nesta extração.</p>'}</div>
     </article>`;
   }))).join('');
   const values: Record<string, string> = {
     WEEKLY_INTRO: (() => {
-      const period = reportWeek(reportSettings.weeklyPeriod);
+      const period = reportWeek(reportSettings.weeklyPeriod, now);
       return `<section class="panel weekly-intro"><div class="weekly-title" contenteditable="true" role="textbox" aria-label="Título e período do relatório semanal"><strong>QA WEEKLY REPORT | INTEGRAÇÃO — ${reportDate(period.start)} a ${reportDate(period.end)}</strong></div><div class="weekly-notes" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Informações do relatório semanal"></div></section>`;
     })(),
     PROJECT_CHOICES: choices,
     EXECUTIVE_SUMMARY: `<section class="panel executive-summary"><h2>Resumo Executivo</h2>${[
-      ['highlights', 'Destaques da Semana', '✅', 'Adicionar destaque'],
-      ['attention', 'Pontos de Atenção', '⚠️', 'Adicionar ponto de atenção'],
-    ].map(([id, title, icon, action]) => `<section class="executive-group" data-executive-group="${id}" data-icon="${icon}"><h3>${title}</h3><div data-executive-items><div class="executive-item"><span class="executive-icon">${icon}</span><div class="executive-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${title}"></div><button type="button" data-remove-executive data-email-control>Remover</button></div></div><button type="button" data-add-executive data-email-control>${action}</button></section>`).join('')}</section>`,
+      ['highlights', 'Destaques da Semana', 'Adicionar destaque'],
+      ['attention', 'Pontos de Atenção', 'Adicionar ponto de atenção'],
+    ].map(([id, title, action]) => `<section class="executive-group" data-executive-group="${id}"><h3>${title}</h3><div data-executive-items><div class="executive-item"><div class="executive-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${title}"></div><button type="button" data-remove-executive data-email-control>Remover</button></div></div><button type="button" data-add-executive data-email-control>${action}</button></section>`).join('')}</section>`,
     EXECUTIVE_SCRIPT: await readFile(new URL('./executiveSummary.js', import.meta.url), 'utf8'),
-    RISKS: `<section class="panel risks-summary"><h2>⚠️ Riscos e Mitigações</h2><div class="table-scroll"><table><thead><tr><th>Risco</th><th>Mitigação</th><th data-email-control>Ações</th></tr></thead><tbody data-risk-items><tr><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Risco"></div></td><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mitigação"></div></td><td data-email-control><button type="button" data-remove-risk>Remover</button></td></tr></tbody></table></div><button type="button" data-add-risk data-email-control>Adicionar risco</button></section>`,
+    RISKS: `<section class="panel risks-summary"><h2>Riscos e Mitigações</h2><div class="table-scroll"><table><thead><tr><th>Risco</th><th>Mitigação</th><th data-email-control>Ações</th></tr></thead><tbody data-risk-items><tr><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Risco"></div></td><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mitigação"></div></td><td data-email-control><button type="button" data-remove-risk>Remover</button></td></tr></tbody></table></div><button type="button" data-add-risk data-email-control>Adicionar risco</button></section>`,
     PROJECT_SCRIPT: await readFile(new URL('./projectSelection.js', import.meta.url), 'utf8'),
     EMAIL_SCRIPT: await readFile(new URL('./emailClipboard.js', import.meta.url), 'utf8'),
     RUN: escapeHtml(runName), COUNT: String(exports.length), SECTIONS:
@@ -149,6 +156,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
 }
 
 export async function generateReport(runDirectory: string, runWarnings: string[] = []): Promise<string> {
+  const generatedAt = new Date();
   const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
   const files = await readdir(runDirectory, { recursive: true });
   const warnings: string[] = [...runWarnings, ...files.filter(file => /\.xls$/i.test(file)).map(file => `${file}: formato .xls não suportado.`)];
@@ -162,9 +170,9 @@ export async function generateReport(runDirectory: string, runWarnings: string[]
   const directory = path.join(projectRoot, 'output', 'current');
   await mkdir(directory, { recursive: true });
   const report = path.join(directory, 'report.html');
-  await writeFile(report, await renderReport(exports, path.basename(runDirectory), directory, statuses, warnings), 'utf8');
+  await writeFile(report, await renderReport(exports, path.basename(runDirectory), directory, statuses, warnings, generatedAt), 'utf8');
   await writeFile(path.join(directory, 'report.json'), JSON.stringify({
-    run: path.basename(runDirectory), settings: reportSettings, statuses, warnings, metrics: buildSprintMetrics(exports), exports,
+    run: path.basename(runDirectory), generatedAt: generatedAt.toISOString(), settings: reportSettings, statuses, warnings, metrics: buildSprintMetrics(exports, generatedAt), exports,
     devStories: await weeklyResults(exports, 'dev'),
     quaStories: await weeklyResults(exports, 'qua'),
     carriedOver: exports.filter(data => data.query.folder === 'stories-carried-over').map(buildCarriedOverMetrics),

@@ -2,6 +2,7 @@ import type { ExportData } from '../processors/excelProcessor.js';
 import { buildJql as buildScopeJql } from '../queries/stories-in-scope-qa/query.js';
 import type { WeeklyStoryVisit } from '../services/weeklyTestExecutions.js';
 import { sprints } from '../config/sprints.js';
+import { sprintProgress } from '../utils/sprintProgress.js';
 
 export function summarizeWeeklyPoints(visits: WeeklyStoryVisit[] | null, scopePoints: number | null) {
   const complete = visits !== null && visits.every(visit => visit.status === 'opened' &&
@@ -21,7 +22,7 @@ export function summarizeExport(data: ExportData | undefined) {
     missingPoints: missing, gtrs: [...new Set(data.issues.flatMap(issue => issue.gtrKeys))].sort() };
 }
 
-export function buildSprintMetrics(exports: ExportData[]) {
+export function buildSprintMetrics(exports: ExportData[], now = new Date()) {
   const groups = new Map<string, ExportData>();
   for (const data of exports) {
     if (['stories-in-scope-qa', 'stories-by-sprint', 'stories-percent-story-points',
@@ -59,6 +60,7 @@ export function buildSprintMetrics(exports: ExportData[]) {
     const configured = sprints.find(project => project.project.trim() === base.query.project &&
       project.sprintsID.some(sprint => String(sprint.id) === sprintId));
     return {
+      sprintProgress: configured ? sprintProgress(configured, now) : null,
       currentSprint: configured ? { currentSprint: `${configured.sprint}_${configured.currentSprintNumber}`,
         sprintPrefix: configured.sprint, currentSprintNumber: configured.currentSprintNumber } : null,
       project: base.query.project, sprintId: /\bSprint\s*=\s*(\d+)/i.exec(base.query.jql)?.[1] ?? 'Não identificado',

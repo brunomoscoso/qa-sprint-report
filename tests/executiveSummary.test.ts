@@ -13,6 +13,8 @@ test('resumo permite adicionar, remover, guardar e copiar os itens editados', as
     await highlights.getByRole('textbox').fill('Fechamento da sprint');
     await highlights.getByRole('button', { name: 'Adicionar destaque' }).click();
     await highlights.getByRole('textbox').last().fill('121 GTRs');
+    assert.equal(await page.locator('.executive-icon, [data-icon]').count(), 0);
+    assert.equal(await page.locator('.risks-summary h2').innerText(), 'Riscos e Mitigações');
     await highlights.getByRole('button', { name: 'Remover' }).first().click();
     await attention.getByRole('textbox').fill('Cobertura de testes pendente');
     const risks = page.locator('.risks-summary');

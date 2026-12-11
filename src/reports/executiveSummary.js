@@ -40,9 +40,6 @@
       if (!event.target.closest('[data-add-executive]')) return;
       const row = document.createElement('div');
       row.className = 'executive-item';
-      const icon = document.createElement('span');
-      icon.className = 'executive-icon';
-      icon.textContent = group.dataset.icon;
       const text = document.createElement('div');
       text.className = 'executive-text';
       text.contentEditable = 'true';
@@ -54,7 +51,7 @@
       remove.textContent = 'Remover';
       remove.setAttribute('data-remove-executive', '');
       remove.setAttribute('data-email-control', '');
-      row.append(icon, text, remove);
+      row.append(text, remove);
       group.querySelector('[data-executive-items]').appendChild(row);
       text.focus();
     });

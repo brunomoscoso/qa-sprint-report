@@ -8,6 +8,7 @@ import { createRunDirectory } from './utils/runDirectory.js';
 import { generateReport } from './reports/reportGenerator.js';
 import { visitWeeklyTestExecutions } from './services/weeklyTestExecutions.js';
 import { logger } from './utils/logger.js';
+import { openReport } from './utils/openReport.js';
 import { selectQueries } from './utils/querySelection.js';
 import { runQueryAttempt } from './utils/queryAttempt.js';
 import { readExcelExports } from './processors/excelProcessor.js';
@@ -94,6 +95,7 @@ async function main(): Promise<void> {
   const report = await generateReport(directory, runWarnings);
   logger.info(`Concluído | ${completed}/${queries.length} consultas atualizadas | ${failed} falhas | ${Math.round((Date.now() - started) / 1000)} s`);
   logger.info(`Relatório: ${report}`);
+  await openReport(report);
   if (failed) process.exitCode = 1;
 }
 

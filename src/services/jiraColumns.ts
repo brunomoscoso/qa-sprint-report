@@ -67,12 +67,10 @@ export async function ensureRequiredColumns(page: Page, settings: Pick<Settings,
         const wasChecked = await checkbox.isChecked();
         if (!wasChecked) await label.click({ timeout });
         // O Jira pode recriar a lista após o clique; consulta o estado atual.
-        await page.waitForFunction(({ selector, value, select }) => {
-          const input = document.querySelector<HTMLInputElement>(selector);
+        await page.waitForFunction(({ value, select }) => {
           const options = document.querySelector<HTMLSelectElement>(select)?.selectedOptions;
-          return input?.checked && options && Array.from(options).some(option => option.value === value);
+          return options && Array.from(options).some(option => option.value === value);
         }, {
-          selector: `${COLUMN_SELECTORS.dialog} ${COLUMN_SELECTORS.suggestions} ${checkboxSelector}`,
           value: column.value,
           select: COLUMN_SELECTORS.selectedOptions,
         }, { timeout });
@@ -83,8 +81,19 @@ export async function ensureRequiredColumns(page: Page, settings: Pick<Settings,
     }
     await searchDefaultColumn(page, '', settings);
     await assertRequiredColumnsSelected(page);
-    await dialog.locator(COLUMN_SELECTORS.done).click({ timeout });
-    await dialog.waitFor({ state: 'hidden', timeout });
+    // O nome acessível cobre input e button; ignora controlos de separadores ocultos.
+    const done = dialog.getByRole('button', { name: 'Done', exact: true });
+    const applyTimeout = Math.min(timeout, 15_000);
+    try {
+      await done.click({ timeout: applyTimeout });
+    } catch (error) {
+      throw new Error(`Não foi possível clicar em Done em ${applyTimeout / 1000}s: botão ausente, desativado ou bloqueado.`, { cause: error });
+    }
+    try {
+      await dialog.waitFor({ state: 'hidden', timeout: applyTimeout });
+    } catch (error) {
+      throw new Error(`Done foi clicado, mas o menu de colunas não fechou em ${applyTimeout / 1000}s.`, { cause: error });
+    }
     // Reabre para verificar o estado apresentado pelo Jira após aplicar.
     await openMyDefaultColumns(page, settings);
     await assertRequiredColumnsSelected(page);
@@ -93,7 +102,7 @@ export async function ensureRequiredColumns(page: Page, settings: Pick<Settings,
     logger.debug('As 15 colunas base estão selecionadas em My Defaults.');
   } catch (error) {
     if (await dialog.isVisible()) {
-      await dialog.locator(COLUMN_SELECTORS.cancel).click({ timeout }).catch(() => {});
+      await dialog.locator(COLUMN_SELECTORS.cancel).click({ timeout: Math.min(timeout, 2_000) }).catch(() => {});
     }
     throw error;
   }
