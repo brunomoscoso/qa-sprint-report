@@ -46,7 +46,10 @@ Por exemplo: atual `2701` e passada `2612`. Ajuste-os para o ciclo pretendido.
 `sprintsID` continua a ser o ID interno do Jira, diferente destes valores.
 Os tempos de espera, opções CSV e a issue opcional de confirmação do login ficam em
 `src/config/project.ts`. Com `authIssue` vazio, abre-se a pesquisa diretamente,
-com deteção automática dos botões Columns e Export após o login.
+com deteção automática dos botões Columns e Export após o login. A navegação
+inicial também usa o limite `uiTimeout` (60 segundos por defeito); se exceder
+esse limite noutra máquina, confirme primeiro o acesso ao Jira nessa máquina
+(incluindo VPN/proxy corporativo) e se o Edge consegue abrir a mesma URL.
 Para executar as oito queries com a configuração atual:
 
 ```powershell

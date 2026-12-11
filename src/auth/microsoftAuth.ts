@@ -110,6 +110,7 @@ export async function createBrowserSession(firstPrit: string, settings: Settings
   const loginUrl = firstPrit ? `${JIRA_URL}/browse/${firstPrit}` : `${JIRA_URL}/issues/?jql=`;
   await page.goto(loginUrl, {
     waitUntil: 'domcontentloaded',
+    timeout: settings.uiTimeout,
   });
 
   /*
@@ -135,11 +136,12 @@ export async function createBrowserSession(firstPrit: string, settings: Settings
   logger.debug('Aguardando o Jira carregar...');
 
   try {
-    const issueUrl = new URL(loginUrl);
+    const jiraOrigin = new URL(JIRA_URL).origin;
     await page.waitForURL(
-      (url) => url.origin === issueUrl.origin && url.pathname === issueUrl.pathname,
+      (url) => url.origin === jiraOrigin,
       { waitUntil: 'domcontentloaded', timeout: 10 * 60 * 1000 },
     );
+    logger.debug(`Acesso ao Jira confirmado em ${page.url()}.`);
     if (firstPrit) {
       await page.locator(SELECTORS.title).waitFor({ state: 'visible', timeout: 90000 });
     } else {
