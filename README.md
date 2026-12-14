@@ -102,6 +102,28 @@ O nome sugerido pelo Jira não é usado: cada ficheiro recebe o identificador da
 query. Cada consulta atualizada substitui apenas os seus dados em `downloads/current`; o relatório é regenerado em `output/current`. `query.json`
 regista a JQL, o tipo e o projeto usados nessa exportação.
 
+### Atualização dos dados e preservação dos textos
+
+`npm run report` usa apenas dados produzidos nessa execução. Exportações antigas
+podem continuar no disco, mas não entram no relatório. A seleção de fontes fica
+em `downloads/current/report-sources.json`; períodos e consultas que já não
+correspondem à configuração atual também são ignorados. Se uma consulta falhar,
+os seus dados anteriores não são apresentados como atuais.
+
+Nas execuções com `--project`, `--query` ou `--id`, apenas as consultas selecionadas
+são renovadas; as fontes não selecionadas continuam disponíveis se corresponderem
+à configuração atual. `report:local` respeita essa seleção e não consulta o Jira.
+
+Notas, destaques, pontos de atenção, riscos e mitigações são guardados automaticamente
+no navegador e restaurados ao abrir o relatório regenerado. O título semanal
+acompanha as datas novas até ser editado manualmente; depois, o título personalizado
+também é preservado. Campos apagados e linhas removidas permanecem apagados.
+Use o mesmo navegador/perfil e endereço do relatório. Trocar de máquina, limpar os
+dados do navegador ou alternar entre `file://` e `http://localhost` não transfere os
+rascunhos. `Guardar HTML` cria uma cópia com os textos atuais, independente desses
+rascunhos. Textos em relatórios anteriores a esta funcionalidade precisam ser
+copiados para os campos do novo relatório uma vez.
+
 DEV e QUA usam as datas manuais de cada projeto em `src/config/sprints.ts`,
 sem cálculo da semana corrente nem overrides separados. A configuração atual
 é `sprintStart: '2026-10-26'` e `sprintEnd: '2026-10-30'`. O dia final
@@ -202,14 +224,14 @@ npm run report:local
 
 Também aceita uma pasta específica: `npm run report:local -- downloads/<execução>`.
 Os resultados ficam em `output/current/report.html` e `report.json`, substituídos a cada geração.
-`npm run report` preserva os dados existentes e atualiza as consultas configuradas.
+`npm run report` atualiza as consultas configuradas e inclui apenas fontes desta execução.
 Uma falha numa consulta não interrompe as restantes nem impede a geração do relatório.
 Cada consulta tem até 3 tentativas, com pausas de 2 e 4 segundos e uma nova página
 do navegador em cada tentativa. Apenas a consulta que falhou é repetida; as já
 concluídas não voltam a executar. Cada tentativa usa ficheiros separados para não
 misturar resultados. O `status.json` regista o número de tentativas e o último erro.
 Se o novo Excel for inválido ou o download falhar, os dados anteriores dessa consulta
-são preservados. Se o Excel já for válido mas a recolha DEV/QUA falhar, ficam disponíveis
+são preservados no disco, mas omitidos do relatório. Se o Excel já for válido mas a recolha DEV/QUA falhar, ficam disponíveis
 o Excel novo e as Stories já recolhidas; percentagens incompletas não são calculadas.
 O relatório mostra o estado e a data da última tentativa por consulta. Os erros
 detalhados ficam no `status.json` da consulta. Ficheiros ilegíveis são omitidos e
@@ -323,6 +345,6 @@ e [opções CSV Parse](https://csv.js.org/parse/options/).
 
 A área lateral permite selecionar os projetos incluídos no relatório, com ações para selecionar todos ou limpar a seleção. O filtro aplica-se ao resumo, DEV/QUA, sprints anteriores, cópia para Outlook e impressão/PDF. Guardar HTML preserva a seleção e permite alterá-la ao reabrir.
 
-Adicione os outros dois projetos à lista de `src/config/sprints.ts`, repetindo a estrutura existente com os respetivos valores. Não é necessário alterar a interface. Projetos configurados sem dados na extração apresentam uma mensagem; projetos de extrações anteriores também continuam disponíveis.
+Adicione projetos à lista de `src/config/sprints.ts`, repetindo a estrutura existente com os respetivos valores. Não é necessário alterar a interface. Projetos configurados sem dados na extração apresentam uma mensagem. Fontes de projetos removidos da configuração não entram no relatório.
 
 Cada projeto tem um bloco com cabeçalho próprio e secções internas para âmbito, cobertura, Stories prontas para produção, atividades DEV/QUA e sprints anteriores. Quando existem várias sprints no mesmo projeto, o âmbito e as Stories prontas para produção ficam agrupados por sprint; as atividades do período da sprint e o histórico do projeto aparecem uma vez. As queries permanecem nos ficheiros de dados e não são exibidas no HTML.

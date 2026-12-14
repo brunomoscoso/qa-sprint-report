@@ -12,6 +12,8 @@ import { reportWeek, reportDate } from '../utils/reportWeek.js';
 import type { QueryStatus } from '../utils/queryAttempt.js';
 import { logger } from '../utils/logger.js';
 import { sprintProgress } from '../utils/sprintProgress.js';
+import { getQueries } from '../config/queries.js';
+import { readReportSources, selectReportExports } from '../utils/reportSources.js';
 
 function renderProductionTable(data: ExportData, jiraUrl: string | null, metrics: ReturnType<typeof buildSprintMetrics>): string {
   const statuses = new Map([
@@ -141,6 +143,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
       ['attention', 'Pontos de Atenção', 'Adicionar ponto de atenção'],
     ].map(([id, title, action]) => `<section class="executive-group" data-executive-group="${id}"><h3>${title}</h3><div data-executive-items><div class="executive-item"><div class="executive-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${title}"></div><button type="button" data-remove-executive data-email-control aria-label="Remover" title="Remover"></button></div></div><button type="button" data-add-executive data-email-control aria-label="${action}" title="${action}">+</button></section>`).join('')}</section>`,
     EXECUTIVE_SCRIPT: await readFile(new URL('./executiveSummary.js', import.meta.url), 'utf8'),
+    NOTES_SCRIPT: await readFile(new URL('./reportNotes.js', import.meta.url), 'utf8'),
     RISKS: `<section class="panel risks-summary"><h2>Riscos e Mitigações</h2><div class="table-scroll"><table><thead><tr><th>Risco</th><th>Mitigação</th></tr></thead><tbody data-risk-items><tr><td><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Risco"></div></td><td><div class="risk-edit"><div class="risk-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mitigação"></div><button type="button" data-remove-risk data-email-control aria-label="Remover" title="Remover"></button></div></td></tr></tbody></table></div><button type="button" data-add-risk data-email-control aria-label="Adicionar risco" title="Adicionar risco">+</button></section>`,
     PROJECT_SCRIPT: await readFile(new URL('./projectSelection.js', import.meta.url), 'utf8'),
     EMAIL_SCRIPT: await readFile(new URL('./emailClipboard.js', import.meta.url), 'utf8'),
@@ -156,7 +159,9 @@ export async function generateReport(runDirectory: string, runWarnings: string[]
   const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
   const files = await readdir(runDirectory, { recursive: true });
   const warnings: string[] = [...runWarnings, ...files.filter(file => /\.xls$/i.test(file)).map(file => `${file}: formato .xls não suportado.`)];
-  const exports = await readExcelExports(runDirectory, message => warnings.push(message));
+  const sources = await readReportSources(runDirectory, getQueries());
+  const exports = selectReportExports(await readExcelExports(runDirectory, message => warnings.push(message)),
+    sources, message => warnings.push(message));
   const statuses: QueryStatus[] = [];
   for (const file of files.filter(file => path.basename(file) === 'status.json')) {
     try { statuses.push(JSON.parse(await readFile(path.join(runDirectory, file), 'utf8'))); }

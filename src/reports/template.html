@@ -99,8 +99,9 @@ th,td{padding:6px 8px}
 </div></div></main>
 <script>
 document.getElementById('print').onclick=()=>window.print();
-document.getElementById('save').onclick=()=>{const blob=new Blob(['<!doctype html>'+document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='qa-sprint-follow-up.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+document.getElementById('save').onclick=()=>{const copy=document.documentElement.cloneNode(true);copy.dataset.savedCopy='true';const blob=new Blob(['<!doctype html>'+copy.outerHTML],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='qa-sprint-follow-up.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 {{EXECUTIVE_SCRIPT}}
+{{NOTES_SCRIPT}}
 {{PROJECT_SCRIPT}}
 {{EMAIL_SCRIPT}}
 </script></body></html>

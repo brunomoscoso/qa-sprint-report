@@ -12,6 +12,7 @@ import { openReport } from './utils/openReport.js';
 import { selectQueries } from './utils/querySelection.js';
 import { runQueryAttempt } from './utils/queryAttempt.js';
 import { readExcelExports } from './processors/excelProcessor.js';
+import { readReportSources, writeReportSources } from './utils/reportSources.js';
 
 const queryLabels: Record<string, string> = {
   'stories-in-scope-qa': 'Âmbito QA',
@@ -25,7 +26,8 @@ const queryLabels: Record<string, string> = {
 };
 
 async function main(): Promise<void> {
-  const { queries, list } = selectQueries(validateQueries(getQueries()), process.argv.slice(2));
+  const configured = validateQueries(getQueries());
+  const { queries, list } = selectQueries(configured, process.argv.slice(2));
   if (list) {
     for (const query of queries) logger.info(`${query.folder} | ${query.project} | ${query.id}`);
     return;
@@ -34,6 +36,10 @@ async function main(): Promise<void> {
   const started = Date.now();
   logger.info(`QA Sprint Report | ${new Set(queries.map(query => query.project)).size} projeto(s) | ${queries.length} consultas`);
   const directory = await createRunDirectory(projectRoot, true);
+  const sources = (queries.length === configured.length ? [] : await readReportSources(directory, configured)).filter(query =>
+    !queries.some(selected => selected.folder === query.folder && selected.id === query.id));
+  // Consultas selecionadas só voltam ao relatório depois de produzir dados nesta execução.
+  await writeReportSources(directory, sources);
   let session: Awaited<ReturnType<typeof createBrowserSession>> | undefined;
   let completed = 0;
   let failed = 0;
@@ -68,11 +74,16 @@ async function main(): Promise<void> {
           logger.warn(`${label} | Nova tentativa ${attempt}/${total} | ${error.split('\n')[0]}`);
           logger.debug(error);
         } });
+        if (status.status !== 'failed') {
+          sources.push(query);
+          await writeReportSources(directory, sources);
+        }
         if (status.status === 'complete') completed++;
         else {
           failed++;
           const impact = status.status === 'partial' ? 'Extração parcial; Excel disponível.'
-            : status.previousData ? 'Dados anteriores preservados.' : 'Sem dados disponíveis para esta consulta.';
+            : 'Consulta omitida do relatório; não foram usados dados anteriores.';
+          runWarnings.push(`${label} | ${impact}`);
           logger.warn(`${label} | ${status.error?.split('\n')[0]} | ${impact}`);
           logger.info(`JQL | ${query.jql}`);
           logger.debug(status.error ?? '');
@@ -87,7 +98,7 @@ async function main(): Promise<void> {
     }
   } catch (error) {
     failed = queries.length - completed;
-    runWarnings.push('Não foi possível atualizar as consultas no Jira. O relatório usa os dados já disponíveis.');
+    runWarnings.push('Não foi possível concluir a atualização no Jira. As consultas selecionadas sem novos dados foram omitidas.');
     logger.error(`Acesso ao Jira: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     await session?.browser.close().catch(error => logger.warn(`Fecho do navegador: ${error.message}`));
