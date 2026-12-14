@@ -94,7 +94,7 @@ for (const environment of ['dev', 'qua'] as const) test(`${environment}: visita 
     assert.ok(html.includes(`Atividades em Ambiente ${environment.toUpperCase()}`));
     assert.ok(html.includes('12,5%'));
     assert.ok(!html.includes('(10 × 100 / 80)'));
-    assert.ok(html.includes('<th>TE</th><th>User story</th><th>Sem User story</th><th>SP</th>'));
+    assert.ok(html.includes('<th>TE</th><th>User story</th><th>Sem User story (Links Relacionados)</th><th>SP</th>'));
     assert.ok(html.includes('href="https://jira.example.test/browse/DEV-1"'));
     assert.ok(html.includes('>TE-2</a>'));
     assert.ok(html.includes('<td>5</td>'));

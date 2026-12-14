@@ -198,6 +198,19 @@ Após a recolha, `report` lê os Excel e gera o relatório HTML descrito abaixo.
 
 ## Relatório HTML — Sprint Follow-up
 
+No fluxo `npm run report`, depois de terminar as consultas Jira selecionadas e gerar
+o relatório, o Edge abre `https://github.com/galpenergia` no mesmo contexto do navegador.
+Conclua a autenticação GitHub, se solicitada, e feche essa aba para terminar a execução.
+A URL está em `src/config/project.ts`, no campo `githubOrganizationUrl`.
+Esta etapa prepara o acesso; os dados e regras da extração GitHub ainda estão por definir.
+Uma falha de acesso ao GitHub não elimina o relatório Jira. `report:local` não abre o GitHub.
+
+A tabela «Links de Acesso Dashboard» apresenta o dashboard de controlo dos GTRs
+(ID por definir, apresentado como `-`), 22609 (Processos Críticos) e 22911 (APIs),
+com descrições fixas e linhas de cores alternadas, e é incluída na
+cópia para Outlook e no HTML guardado. Os IDs podem ser
+alterados em `src/config/sprints.ts`, na lista `dashboards`; os links usam `JIRA_URL`.
+
 O relatório começa com uma caixa editável “QA WEEKLY REPORT | INTEGRAÇÃO” e o
 período de segunda a sexta da semana da geração, no fuso Europe/Lisbon. Pode editar
 o texto diretamente no HTML; “Guardar HTML” preserva a edição e “Copiar resumo”

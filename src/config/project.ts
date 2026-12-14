@@ -1,5 +1,6 @@
 /** Configuração técnica. O .env contém apenas URL e e-mail. */
 export const projectSettings = {
+  githubOrganizationUrl: 'https://github.com/galpenergia',
   // Vazio abre diretamente /issues/?jql=; uma chave permite login por issue.
   authIssue: '',
   delimiter: ',',

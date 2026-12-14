@@ -9,6 +9,18 @@ export interface SprintConfig {
   readonly currentSprintNumber: number | string;
   readonly previousSprintNumber: number | string;
 }
+
+/** Dashboards apresentados nos links do relatório. */
+export const dashboards = [
+  { pageId: '', 
+    description: 'Dashboards de Controlo dos GTRs que estão no âmbito para Automação' },
+  { pageId: '22609', 
+    description: 'Dashboard para os Processos Críticos que devem ser Automatizados' },
+  { pageId: '22911', 
+    description: 'Dashboard para as APIs que podem ser automatizados' },
+];
+
+
 export const projectConfigs: readonly Partial<SprintConfig>[] = [
   {
     project: 'ITMF_INTEGRAÇÃO_DXC_MFINTA',
@@ -18,25 +30,7 @@ export const projectConfigs: readonly Partial<SprintConfig>[] = [
     previousSprintNumber: '2611',
     sprintStart: '2026-11-26',
     sprintEnd: '2026-12-26',
-  },
-  {
-    project: 'ITMF_INTEGRAÇÃO_NTT_MFINTC',
-    sprint: 'ITMF_INT_NTT',
-    sprintsID: [{ id: 4696 }],
-    currentSprintNumber: '2612',
-    previousSprintNumber: '2611',
-    sprintStart: '2026-11-26',
-    sprintEnd: '2026-12-26',
-  },
-  {
-    project: 'Applicat.Deliv.and Optimization',
-    sprint: 'DO_SE',
-    sprintsID: [{ id: 5024 }],
-    currentSprintNumber: '2612_01',
-    previousSprintNumber: '2611_03',
-    sprintStart: '2026-12-02',
-    sprintEnd: '2026-12-16',
-  },
+  }
 ];
 
 export const sprints: readonly SprintConfig[] = configuredProjects(projectConfigs);

@@ -102,7 +102,7 @@ async function renderWeeklyTable(data: ExportData, metrics: ReturnType<typeof bu
     <p>Total de Story Points ${environment}: <b>${number(total)}</b></p>
     ${indicators || `<p>Percentagem ${environment}: — (Story Points no âmbito indisponíveis).</p>`}
     ${incomplete ? '<p>Recolha de Story Points pendente ou incompleta.</p>' : ''}
-    <div class="table-scroll"><table><thead><tr><th>TE</th><th>User story</th><th>Sem User story</th><th>SP</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="4">Sem Test Executions nesta extração.</td></tr>'}</tbody><tfoot><tr><th colspan="3" scope="row">Total</th><td><b>${total === null ? '-' : number(total)}</b></td></tr></tfoot></table></div></section>`;
+    <div class="table-scroll"><table><thead><tr><th>TE</th><th>User story</th><th>Sem User story (Links Relacionados)</th><th>SP</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="4">Sem Test Executions nesta extração.</td></tr>'}</tbody><tfoot><tr><th colspan="3" scope="row">Total</th><td><b>${total === null ? '-' : number(total)}</b></td></tr></tfoot></table></div></section>`;
 }
 
 export const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g,
@@ -149,6 +149,11 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
     </article>`;
   }))).join('');
   const values: Record<string, string> = {
+    DASHBOARD_LINKS: reportSettings.dashboards.length ? `<section class="panel dashboard-links" aria-labelledby="dashboard-links-title"><h2 id="dashboard-links-title">Links de Acesso Dashboard</h2>
+      <table aria-label="Links dos dashboards"><thead><tr><th scope="col">Descrição</th><th scope="col">Link de Acesso</th></tr></thead><tbody>${reportSettings.dashboards.map(dashboard => {
+        const href = jiraUrl && dashboard.pageId.trim() ? `${jiraUrl}/secure/Dashboard.jspa?selectPageId=${encodeURIComponent(dashboard.pageId.trim())}` : null;
+        return `<tr><th scope="row">${escapeHtml(dashboard.description)}</th><td>${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(href)}</a>` : '-'}</td></tr>`;
+      }).join('')}</tbody></table></section>` : '',
     WEEKLY_INTRO: (() => {
       const period = reportWeek(reportSettings.weeklyPeriod, now);
       return `<section class="panel weekly-intro"><div class="weekly-title" contenteditable="true" role="textbox" aria-label="Título e período do relatório semanal"><strong>QA WEEKLY REPORT | INTEGRAÇÃO — ${reportDate(period.start)} a ${reportDate(period.end)}</strong></div><div class="weekly-notes" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Informações do relatório semanal"></div></section>`;
