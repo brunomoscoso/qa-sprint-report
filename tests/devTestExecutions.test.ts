@@ -9,6 +9,46 @@ import { buildJql } from '../src/queries/stories-in-scope-qa/query.js';
 import { parseIssueRows } from '../src/processors/excelProcessor.js';
 import { renderReport } from '../src/reports/reportGenerator.js';
 import type { Settings } from '../src/config/environment.js';
+import type { WeeklyStoryVisit } from '../src/services/weeklyTestExecutions.js';
+
+for (const environment of ['dev', 'qua'] as const) test(`${environment}: mostra Stories sem campo SP, vazio ou None e preserva zero e campos tardios`, async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  try {
+    const context = await browser.newContext();
+    const fields: Record<string, string> = {
+      'US-1': '',
+      'US-2': '<div id="customfield_10106-val"></div>',
+      'US-3': '<div id="customfield_10106-val">None</div>',
+      'US-4': '<div id="customfield_10106-val">0</div>',
+      'US-5': '<script>setTimeout(() => { const field = document.createElement("div"); field.id = "customfield_10106-val"; field.textContent = "3"; document.body.append(field); }, 100)</script>',
+      'US-6': '<div id="customfield_10106-val">inválido</div>',
+    };
+    await context.route('https://jira.example.test/**', route => route.fulfill({ contentType: 'text/html',
+      body: `<span id="type-val">Story</span>${fields[new URL(route.request().url()).pathname.split('/').at(-1)!]}` }));
+    const page = await context.newPage();
+    const settings: Settings = { jiraUrl: 'https://jira.example.test', email: 'test@example.test', authIssue: '',
+      uiTimeout: 1000, downloadTimeout: 1000, delimiter: ',', encoding: 'utf8' };
+    const directory = await mkdtemp(path.join(tmpdir(), 'qa-missing-points-'));
+    const keys = ['US-1', 'US-2', 'US-3', 'US-4', 'US-5'];
+    const links = new Map(keys.map(key => [key, ['TE-1']]));
+    await visitWeeklyExecutionKeys(page, keys, directory, settings, links, environment);
+    const visits: WeeklyStoryVisit[] = JSON.parse(await readFile(path.join(directory, `${environment}-test-executions.json`), 'utf8'));
+    assert.ok(visits.every(visit => visit.status === 'opened' && visit.error === null));
+    assert.deepEqual(visits.map(visit => visit.storyPoints), [null, null, null, 0, 3]);
+    assert.deepEqual(visits.map(visit => visit.fieldsStatus), ['missing-points', 'missing-points', 'missing-points', 'extracted', 'extracted']);
+    const html = await renderReport([{ ...parseIssueRows([['Key', 'Summary', 'Links'], ['TE-1', 'Execution', keys.join(',')]]),
+      file: path.join(directory, 'export.xlsx'), query: {
+        id: environment, folder: `weekly-test-executions-${environment}`, project: 'Missing points', jql: '', enabled: true,
+      } }], 'test', directory);
+    await page.setContent(html);
+    const table = page.locator('.report-section').filter({ has: page.getByRole('heading', { name: `Atividades em Ambiente ${environment.toUpperCase()}`, exact: true }) });
+    assert.equal(await table.locator('tbody tr').count(), 5);
+    assert.deepEqual(await table.locator('tbody tr td:last-child').allTextContents(), ['-', '-', '-', '0', '3']);
+    for (const key of keys) assert.equal(await table.getByRole('link', { name: key, exact: true }).count(), 1);
+    assert.match(await table.innerText(), /Total de Story Points .*: Por definir/);
+    await assert.rejects(visitWeeklyExecutionKeys(page, ['US-6'], directory, settings, new Map([['US-6', ['TE-1']]]), environment), /Story Points inválidos/);
+  } finally { await browser.close(); }
+});
 
 for (const environment of ['dev', 'qua'] as const) test(`${environment}: visita links únicos em paralelo, ignora outros tipos e apresenta TE, story e pontos`, { timeout: 60000 }, async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -54,7 +94,7 @@ for (const environment of ['dev', 'qua'] as const) test(`${environment}: visita 
     assert.ok(html.includes(`Atividades em Ambiente ${environment.toUpperCase()}`));
     assert.ok(html.includes('12,5%'));
     assert.ok(!html.includes('(10 × 100 / 80)'));
-    assert.ok(html.includes('<th>TE</th><th>User story</th><th>SP</th>'));
+    assert.ok(html.includes('<th>TE</th><th>User story</th><th>Sem User story</th><th>SP</th>'));
     assert.ok(html.includes('href="https://jira.example.test/browse/DEV-1"'));
     assert.ok(html.includes('>TE-2</a>'));
     assert.ok(html.includes('<td>5</td>'));

@@ -125,9 +125,10 @@ rascunhos. Textos em relatórios anteriores a esta funcionalidade precisam ser
 copiados para os campos do novo relatório uma vez.
 
 DEV e QUA usam as datas manuais de cada projeto em `src/config/sprints.ts`,
-sem cálculo da semana corrente nem overrides separados. A configuração atual
-é `sprintStart: '2026-10-26'` e `sprintEnd: '2026-10-30'`. O dia final
-é incluído por inteiro: a JQL usa `resolutiondate >= 2026-10-26 AND resolutiondate < 2026-10-31`.
+sem cálculo da semana corrente nem overrides separados. Por exemplo, com
+`sprintStart: '2026-11-26'` e `sprintEnd: '2026-12-26'`, a JQL usa
+`resolutiondate >= "2026-11-26 00:00" AND resolutiondate <= "2026-12-26 23:59"`.
+As duas datas aparecem exatamente como configuradas, com horários explícitos.
 Datas ausentes, inválidas ou invertidas interrompem a execução antes do login e da limpeza dos downloads.
 Os nomes das pastas `weekly-test-executions-dev` e `weekly-test-executions-qua`
 são mantidos para compatibilidade com as extrações existentes.
@@ -204,13 +205,17 @@ inclui a caixa. Para fixar as datas nas próximas gerações, configure em
 `src/config/report.ts`: `weeklyPeriod: { start: '2026-11-23', end: '2026-11-27' }`.
 O valor `null` repõe o cálculo automático. Estas datas não alteram as queries.
 
-Após o download de `weekly-test-executions-dev`, o fluxo lê as Keys únicas desse
-XLSX e visita `/browse/<Key>` para cada uma, numa aba do mesmo contexto autenticado.
-O carregamento é confirmado por `#summary-val`. Não há perguntas no terminal.
-As visitas ficam em `dev-test-executions.json`, junto do Excel. A extração de campos
-dessas páginas ainda aguarda os seletores; visitar uma página não significa que os
-dados adicionais já tenham sido extraídos. A aba de visita fecha ao terminar.
-Se uma página falhar, regista o erro e interrompe a execução.
+Após o download de DEV ou QUA, o fluxo lê as Keys da coluna `Links` do XLSX e
+visita cada issue no mesmo contexto autenticado. Confirma o tipo em `#type-val`
+e lê os pontos em `#customfield_10106-val`. As visitas ficam em
+`dev-test-executions.json` ou `qua-test-executions.json`, junto do Excel.
+Stories com campo vazio, `None` ou sem campo visível após a espera entram na
+tabela com SP `-`. Zero continua a ser exibido como `0`. Todas as TEs
+exportadas aparecem: quando não existe Story confirmada, a coluna `Sem User story`
+apresenta as keys associadas, sem prefixo. Células sem dados ficam com `-`. Esses links
+não são contados como Stories. Sem pontos conhecidos para todas as Stories, o total e
+a percentagem permanecem indisponíveis. Erros de acesso ou valores inválidos
+continuam a ser registados como falhas de recolha.
 
 O relatório usa o estilo visual do T2D: cabeçalho azul, cartões de indicadores,
 cartões e tabela de resumo da sprint, sem detalhes operacionais nem legendas explicativas. Os valores vêm dos ficheiros

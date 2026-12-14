@@ -1,5 +1,5 @@
 import { logger } from '../utils/logger.js';
-import type { Page } from 'playwright';
+import { errors, type Page } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Settings } from '../config/environment.js';
@@ -95,13 +95,23 @@ export async function visitWeeklyExecutionKeys(
           visit.fieldsStatus = 'not-story';
         } else {
           const points = page.locator(STORY_SELECTORS.storyPoints);
-          await points.waitFor({ state: 'visible', timeout: settings.uiTimeout });
-          const raw = (await points.innerText()).trim();
+          let raw = '';
+          try {
+            // Aguarda também campos carregados depois do tipo da issue.
+            await points.waitFor({ state: 'visible', timeout: settings.uiTimeout });
+            raw = (await points.innerText()).trim();
+          } catch (error) {
+            // Uma Story confirmada pode não apresentar o campo na sua configuração.
+            // Falhas de navegação/página e outros erros continuam a ser falhas de recolha.
+            if (!(error instanceof errors.TimeoutError) || page.url() !== visit.url ||
+              !await type.isVisible() || (await type.innerText()).trim().toLowerCase() !== 'story' ||
+              await points.isVisible()) throw error;
+          }
           if (/^\d+(?:[.,]\d+)?$/.test(raw)) {
             visit.storyPoints = Number(raw.replace(',', '.'));
             if (!Number.isFinite(visit.storyPoints)) throw new Error('Story Points inválidos.');
             visit.fieldsStatus = 'extracted';
-          } else if (['', 'None', 'Nenhum', '—', '-'].includes(raw)) {
+          } else if (['', 'none', 'nenhum', '—', '-'].includes(raw.toLowerCase())) {
             visit.fieldsStatus = 'missing-points';
           } else {
             throw new Error(`Story Points inválidos: ${raw}`);

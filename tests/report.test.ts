@@ -21,7 +21,7 @@ test('tabela de conclusão inclui apenas os três estados e deduplica Stories', 
   const table = html.match(/<section class="report-section production-stories"[\s\S]*?<\/section>/)![0];
   for (const key of ['US-1', 'US-2', 'US-3']) assert.ok(table.includes(key));
   for (const key of ['US-4', 'US-5', 'US-6']) assert.ok(!table.includes(key));
-  assert.equal((table.match(/<tr>/g) ?? []).length, 4);
+  assert.equal((table.match(/<tbody>([\s\S]*?)<\/tbody>/)![1]!.match(/<tr>/g) ?? []).length, 3);
   assert.ok(table.includes('&lt;Aceite&gt;'));
   assert.ok(table.includes('Por definir'));
   assert.ok(table.includes('<td>0</td>'));

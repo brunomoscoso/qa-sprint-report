@@ -6,7 +6,7 @@ import { buildSprintMetrics, summarizeWeeklyPoints, summarizeExport } from './sp
 import { reportSettings } from '../config/report.js';
 import { sprints } from '../config/sprints.js';
 import { loadJiraUrl } from '../config/environment.js';
-import type { WeeklyStoryVisit } from '../services/weeklyTestExecutions.js';
+import { weeklyLinkedKeys, type WeeklyStoryVisit } from '../services/weeklyTestExecutions.js';
 import { buildCarriedOverMetrics } from './carriedOverMetrics.js';
 import { reportWeek, reportDate } from '../utils/reportWeek.js';
 import type { QueryStatus } from '../utils/queryAttempt.js';
@@ -35,7 +35,7 @@ function renderProductionTable(data: ExportData, jiraUrl: string | null, metrics
   return `<section class="report-section production-stories">
     <div class="section-heading"><h3>Stories prontas para produção</h3>${sprintId ? `<span class="badge">Sprint ID ${escapeHtml(sprintId)}</span>` : ''}</div>
     <p>Stories prontas para produção${sprintId ? ` — Sprint ${escapeHtml(sprintId)}` : ""}: <b>${percentage(completedPercentage)}</b></p>
-    <div class="table-scroll"><table><thead><tr><th>Story</th><th>Resumo</th><th>Estado</th><th>SP</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Sem Stories em Done, Accepted ou Ready for Production nesta extração.</td></tr>'}</tbody></table></div>
+    <div class="table-scroll"><table><thead><tr><th>Story</th><th>Resumo</th><th>Estado</th><th>SP</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Sem Stories em Done, Accepted ou Ready for Production nesta extração.</td></tr>'}</tbody><tfoot><tr><th colspan="3" scope="row">Total</th><td><b>${number(points)}</b></td></tr></tfoot></table></div>
     </section>`;
 }
 
@@ -68,7 +68,7 @@ export async function readWeeklyStories(data: ExportData): Promise<WeeklyStoryVi
   }
 }
 
-async function renderWeeklyTable(data: ExportData, metrics: ReturnType<typeof buildSprintMetrics>): Promise<string> {
+async function renderWeeklyTable(data: ExportData, metrics: ReturnType<typeof buildSprintMetrics>, jiraUrl: string | null): Promise<string> {
   const visits = await readWeeklyStories(data);
   const environment = weeklyEnvironment(data).toUpperCase();
   const total = summarizeWeeklyPoints(visits, null).points;
@@ -77,16 +77,32 @@ async function renderWeeklyTable(data: ExportData, metrics: ReturnType<typeof bu
     const result = summarizeWeeklyPoints(visits, group.scope.points);
     return `<p>${environment === 'DEV' ? 'Validação evidências T Unitários' : 'Atividades em Ambiente QUA'} — Sprint ${escapeHtml(group.sprintId)}: <b>${percentage(result.percentage)}</b></p>`;
   }).join('');
-  const rows = (visits ?? []).filter(visit => visit.status === 'opened' &&
-    ['extracted', 'missing-points'].includes(visit.fieldsStatus)).flatMap(visit =>
-    visit.executions.map(te => `<tr><td><a class="issue-link" href="${escapeHtml(te.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(te.key)}</a></td><td><a class="issue-link" href="${escapeHtml(visit.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(visit.key)}</a></td><td>${number(visit.storyPoints)}</td></tr>`));
+  const link = (key: string, url?: string) => {
+    const href = url || (jiraUrl ? `${jiraUrl}/browse/${encodeURIComponent(key)}` : null);
+    return href ? `<a class="issue-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(key)}</a>` : escapeHtml(key);
+  };
+  const linkedKeys = weeklyLinkedKeys(data.rows);
+  // A lista principal vem das TEs exportadas, não das Stories encontradas.
+  const rows = data.issues.flatMap(te => {
+    const associated = (visits ?? []).filter(visit => visit.executions.some(execution => execution.key === te.key));
+    const teUrl = associated.flatMap(visit => visit.executions).find(execution => execution.key === te.key)?.url;
+    const stories = associated.filter(visit => visit.status === 'opened' &&
+      ['extracted', 'missing-points'].includes(visit.fieldsStatus));
+    if (stories.length) return stories.map(visit =>
+      `<tr><td>${link(te.key, teUrl)}</td><td>${link(visit.key, visit.url)}</td><td>-</td><td>${visit.storyPoints === null ? '-' : number(visit.storyPoints)}</td></tr>`);
+    const keys = [...linkedKeys].filter(([, executions]) => executions.includes(te.key)).map(([key]) => key);
+    const detail = keys.length
+      ? keys.map(key => link(key, associated.find(visit => visit.key === key)?.url)).join(', ')
+      : '-';
+    return [`<tr><td>${link(te.key, teUrl)}</td><td>-</td><td>${detail}</td><td>-</td></tr>`];
+  });
   const incomplete = visits === null || visits.some(visit => visit.status !== 'opened' ||
     !['extracted', 'missing-points', 'not-story'].includes(visit.fieldsStatus));
   return `<section class="report-section"><h3>Atividades em Ambiente ${environment}</h3>
     <p>Total de Story Points ${environment}: <b>${number(total)}</b></p>
     ${indicators || `<p>Percentagem ${environment}: — (Story Points no âmbito indisponíveis).</p>`}
     ${incomplete ? '<p>Recolha de Story Points pendente ou incompleta.</p>' : ''}
-    <div class="table-scroll"><table><thead><tr><th>TE</th><th>User story</th><th>SP</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="3">Sem stories confirmadas.</td></tr>'}</tbody></table></div></section>`;
+    <div class="table-scroll"><table><thead><tr><th>TE</th><th>User story</th><th>Sem User story</th><th>SP</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="4">Sem Test Executions nesta extração.</td></tr>'}</tbody><tfoot><tr><th colspan="3" scope="row">Total</th><td><b>${total === null ? '-' : number(total)}</b></td></tr></tfoot></table></div></section>`;
 }
 
 export const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g,
@@ -122,7 +138,7 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
       return `<div class="sprint-group" data-sprint="${escapeHtml(group.sprintId)}">${html}${matching.map(data => renderProductionTable(data, jiraUrl, metrics)).join('')}</div>`;
     }).join('');
     const otherProduction = production.filter(data => !renderedProduction.has(data)).map(data => renderProductionTable(data, jiraUrl, metrics)).join('');
-    const weekly = (await Promise.all(projectExports.filter(isWeekly).map(data => renderWeeklyTable(data, metrics)))).join('');
+    const weekly = (await Promise.all(projectExports.filter(isWeekly).map(data => renderWeeklyTable(data, metrics, jiraUrl)))).join('');
     const carried = projectExports.filter(data => data.query.folder === 'stories-carried-over').map(data => renderCarriedOverTable(data, jiraUrl)).join('');
     const queries = projectExports.length ? `<footer class="query-list" data-query-list hidden><h2>Queries utilizadas</h2>${projectExports.map(data =>
       `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('')}</footer>` : '';

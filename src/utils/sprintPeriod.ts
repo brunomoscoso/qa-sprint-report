@@ -5,7 +5,7 @@ export interface SprintDates {
   readonly sprintEnd: string;
 }
 
-/** Datas civis inclusivas; a JQL usa o início do dia seguinte como limite exclusivo. */
+/** Datas configuradas; endExclusive mantém a compatibilidade dos identificadores das exportações. */
 export function getSprintPeriod(dates: SprintDates) {
   for (const [field, value] of Object.entries(dates)) {
     if (!['sprintStart', 'sprintEnd'].includes(field)) continue;

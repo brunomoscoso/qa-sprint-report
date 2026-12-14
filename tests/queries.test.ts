@@ -41,9 +41,9 @@ test('executa oito queries sem JQLs repetidas', () => {
   assert.equal(queries.find(query => query.folder === 'stories-in-scope-qa')!.jql,
     'project in ("ITMF_INTEGRAÇÃO_DXC_MFINTA") and issuetype in (Story, Requirement) and Sprint = 4693');
   assert.match(queries.find(query => query.folder === 'weekly-test-executions-dev')!.jql,
-    /resolutiondate >= 2026-10-26 AND resolutiondate < 2026-11-07/);
+    /resolutiondate >= "2026-10-26 00:00" AND resolutiondate <= "2026-11-06 23:59"/);
   assert.match(queries.find(query => query.folder === 'weekly-test-executions-qua')!.jql,
-    /resolutiondate >= 2026-10-26 AND resolutiondate < 2026-11-07/);
+    /resolutiondate >= "2026-10-26 00:00" AND resolutiondate <= "2026-11-06 23:59"/);
   assert.match(queries.find(query => query.folder === 'stories-carried-over')!.jql,
     /sprint in \("ITMF_INT_DXC_2609"\) and sprint in \("ITMF_INT_DXC_2608"\)/);
 });
@@ -67,7 +67,7 @@ test('rejeita destinos duplicados ou que escapam à pasta de downloads', () => {
   assert.throws(() => validateQueries([{ ...query, jql: '' }]));
 });
 
-test('DEV e QUA usam o período manual completo, incluindo o dia final', () => {
+test('DEV e QUA usam exatamente as datas configuradas, de 00:00 a 23:59', () => {
   for (const [start, end, exclusive] of [
     ['2026-12-01', '2026-12-15', '2026-12-16'],
     ['2026-12-31', '2026-12-31', '2027-01-01'],
@@ -76,8 +76,19 @@ test('DEV e QUA usam o período manual completo, incluindo o dia final', () => {
     const dates = { sprintStart: start!, sprintEnd: end! };
     for (const build of [buildDev, buildQua]) {
       const result = build('Project', dates);
-      assert.ok(result.jql.includes(`resolutiondate >= ${start} AND resolutiondate < ${exclusive}`));
+      assert.ok(result.jql.includes(`resolutiondate >= "${start} 00:00" AND resolutiondate <= "${end} 23:59"`));
+      assert.ok(!result.jql.includes(exclusive!));
       assert.equal(result.period.end, end);
+    }
+  }
+});
+
+test('cada projeto usa as próprias datas de sprints.ts nas duas consultas', () => {
+  const queries = buildQueries(sprints);
+  for (const project of sprints) {
+    for (const environment of ['dev', 'qua']) {
+      const query = queries.find(query => query.project === project.project && query.folder === `weekly-test-executions-${environment}`)!;
+      assert.ok(query.jql.includes(`resolutiondate >= "${project.sprintStart} 00:00" AND resolutiondate <= "${project.sprintEnd} 23:59"`));
     }
   }
 });
