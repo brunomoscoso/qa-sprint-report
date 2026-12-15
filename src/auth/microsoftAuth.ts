@@ -90,8 +90,6 @@ async function fillMicrosoftEmail(page: Page, JIRA_LOGIN_EMAIL: string): Promise
 export async function createBrowserSession(firstPrit: string, settings: Settings): Promise<BrowserSession> {
   const JIRA_URL = settings.jiraUrl;
   const browser = await chromium.launch({
-    channel: 'msedge',
-
     headless: false,
   });
 
