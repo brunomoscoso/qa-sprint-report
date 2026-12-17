@@ -18,7 +18,6 @@ export function validateProjects(
       'A configuração de projetos deve ser uma lista.',
     );
   }
-  const identifiers = new Set<string>();
   for (const project of value) {
     if (!isRecord(project) || !hasText(project.project)) {
       throw new ConfigurationError('Cada projeto deve ter um nome não vazio.');
@@ -34,10 +33,6 @@ export function validateProjects(
       );
     }
     const identifier = project.project.trim();
-    if (identifiers.has(identifier)) {
-      throw new ConfigurationError('Existem nomes de projetos duplicados.');
-    }
-    identifiers.add(identifier);
     if (
       project.sprint !== undefined &&
       (!hasText(project.sprint) ||

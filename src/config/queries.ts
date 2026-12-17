@@ -1,4 +1,5 @@
 import { sprints } from './sprints.js';
+import type { SprintConfig } from './sprints.js';
 import { buildQueries } from '../queries/registry.js';
 
 export interface JiraQuery {
@@ -6,6 +7,8 @@ export interface JiraQuery {
   id: string;
   folder: string;
   project: string;
+  blockId?: string;
+  sprintConfig?: SprintConfig;
   jql: string;
   enabled: boolean;
   carriedOver?: { currentSprint: string; sprintPrefix: string; currentSprintNumber: number | string };

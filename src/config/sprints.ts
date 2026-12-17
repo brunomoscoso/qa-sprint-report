@@ -20,7 +20,6 @@ export const dashboards = [
     description: 'Dashboard para as APIs que podem ser automatizados' },
 ];
 
-
 export const projectConfigs: readonly Partial<SprintConfig>[] = [
   {
     project: 'ITMF_INTEGRAÇÃO_DXC_MFINTA',

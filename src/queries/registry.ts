@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sprintBlockId } from '../utils/sprintBlock.js';
 import type { JiraQuery } from '../config/queries.js';
 import { configuredProjects } from '../utils/configuredProjects.js';
 import { validateProjects } from '../utils/validation.utils.js';
@@ -26,9 +26,10 @@ export function buildQueries(configs: readonly unknown[]): JiraQuery[] {
     const name = project.project.trim();
     const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 48) || 'project';
-    const projectId = `${slug}-${createHash('sha256').update(name).digest('hex').slice(0, 10)}`;
+    const blockId = sprintBlockId(project);
+    const projectId = `${slug}-${blockId}`;
     const make = (folder: string, scope: string, jql: string): JiraQuery => ({
-      id: `${projectId}-${scope}`, folder, project: name, jql, enabled: true,
+      id: `${projectId}-${scope}`, folder, project: name, blockId, sprintConfig: project, jql, enabled: true,
     });
     const queries = project.sprintsID.flatMap(sprint => sprintModules.map(([folder, build]) =>
       make(folder, `sprint-${sprint.id}`, build(name, sprint.id)),

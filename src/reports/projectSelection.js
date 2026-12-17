@@ -17,7 +17,7 @@
       section.hidden = !selected.has(section.dataset.project);
     });
     document.getElementById('empty-project-selection').hidden = selected.size > 0;
-    document.getElementById('project-count').textContent = `${selected.size} de ${toggles.length} projetos selecionados`;
+    document.getElementById('project-count').textContent = `${selected.size} de ${toggles.length} blocos selecionados`;
     document.getElementById('copy').disabled = selected.size === 0;
   }
   toggles.forEach(input => input.addEventListener('change', updateProjects));

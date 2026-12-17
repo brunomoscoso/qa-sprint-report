@@ -13,7 +13,6 @@ import { selectQueries } from './utils/querySelection.js';
 import { runQueryAttempt } from './utils/queryAttempt.js';
 import { readExcelExports } from './processors/excelProcessor.js';
 import { readReportSources, writeReportSources } from './utils/reportSources.js';
-import { accessGitHub } from './services/githubAccess.js';
 
 const queryLabels: Record<string, string> = {
   'stories-in-scope-qa': 'Âmbito QA',
@@ -108,14 +107,6 @@ async function main(): Promise<void> {
   logger.info(`Relatório: ${report}`);
   await openReport(report);
   if (failed) process.exitCode = 1;
-  if (session?.browser.isConnected()) {
-    try {
-      await accessGitHub(session.page, settings.uiTimeout);
-    } catch (error) {
-      logger.warn(`Acesso ao GitHub: ${error instanceof Error ? error.message : String(error)}. O relatório Jira está disponível.`);
-      process.exitCode = 1;
-    }
-  }
   } finally {
     await session?.browser.close().catch(error => logger.warn(`Fecho do navegador: ${error.message}`));
   }

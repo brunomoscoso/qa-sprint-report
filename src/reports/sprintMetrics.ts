@@ -3,6 +3,7 @@ import { buildJql as buildScopeJql } from '../queries/stories-in-scope-qa/query.
 import type { WeeklyStoryVisit } from '../services/weeklyTestExecutions.js';
 import { sprints } from '../config/sprints.js';
 import { sprintProgress } from '../utils/sprintProgress.js';
+import { queryBlockId, querySprintConfig } from '../utils/sprintBlock.js';
 
 export function summarizeWeeklyPoints(visits: WeeklyStoryVisit[] | null, scopePoints: number | null) {
   const complete = visits !== null && visits.every(visit => visit.status === 'opened' &&
@@ -57,9 +58,9 @@ export function buildSprintMetrics(exports: ExportData[], now = new Date()) {
     const gtrSource = find('stories-with-tests') ?? find('gtr-with-tests');
     const percent = (points: number | null) => points === null || coverageBase.points === null || coverageBase.points === 0
       ? null : points / coverageBase.points * 100;
-    const configured = sprints.find(project => project.project.trim() === base.query.project &&
-      project.sprintsID.some(sprint => String(sprint.id) === sprintId));
+    const configured = querySprintConfig(base.query, sprints);
     return {
+      blockId: queryBlockId(base.query, sprints),
       sprintProgress: configured ? sprintProgress(configured, now) : null,
       currentSprint: configured ? { currentSprint: `${configured.sprint}_${configured.currentSprintNumber}`,
         sprintPrefix: configured.sprint, currentSprintNumber: configured.currentSprintNumber } : null,

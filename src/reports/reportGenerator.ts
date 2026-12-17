@@ -14,6 +14,7 @@ import { logger } from '../utils/logger.js';
 import { sprintProgress } from '../utils/sprintProgress.js';
 import { getQueries } from '../config/queries.js';
 import { readReportSources, selectReportExports } from '../utils/reportSources.js';
+import { queryBlockId, querySprintConfig, sprintBlockId } from '../utils/sprintBlock.js';
 
 function renderProductionTable(data: ExportData, jiraUrl: string | null, metrics: ReturnType<typeof buildSprintMetrics>): string {
   const statuses = new Map([
@@ -72,7 +73,7 @@ async function renderWeeklyTable(data: ExportData, metrics: ReturnType<typeof bu
   const visits = await readWeeklyStories(data);
   const environment = weeklyEnvironment(data).toUpperCase();
   const total = summarizeWeeklyPoints(visits, null).points;
-  const scopes = metrics.filter(group => group.project === data.query.project);
+  const scopes = metrics.filter(group => group.blockId === queryBlockId(data.query, sprints));
   const indicators = scopes.map(group => {
     const result = summarizeWeeklyPoints(visits, group.scope.points);
     return `<p>${environment === 'DEV' ? 'Validação evidências T Unitários' : 'Atividades em Ambiente QUA'} — Sprint ${escapeHtml(group.sprintId)}: <b>${percentage(result.percentage)}</b></p>`;
@@ -110,7 +111,8 @@ export const escapeHtml = (value: unknown): string => String(value ?? '').replac
 const number = (value: number | null) => value === null ? 'Por definir' : value.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
 const percentage = (value: number | null) => value === null ? '—' : `${number(value)}%`;
 export async function renderReport(exports: ExportData[], runName: string, outputDirectory: string,
-  statuses: QueryStatus[] = [], warnings: string[] = [], now = new Date()): Promise<string> {
+  statuses: QueryStatus[] = [], warnings: string[] = [], now = new Date(),
+  configuredSprints = sprints): Promise<string> {
   const jiraUrl = process.env.JIRA_URL?.trim() ? loadJiraUrl() : null;
   const metrics = buildSprintMetrics(exports, now);
   const summaries = metrics.map(group => ({ group, html: `<section class="sprint-summary">
@@ -122,14 +124,17 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
     <tr><td>${escapeHtml(group.currentSprint?.currentSprintNumber ?? 'Por definir')}</td><td>Stories without tests</td><td>${number(group.withoutTests.count)}</td><td>${number(group.withoutTests.points)}</td><td><b>${percentage(group.withoutTestsPercentage)}</b></td></tr></tbody></table></div>
     </section>` }));
   const template = await readFile(new URL('./template.html', import.meta.url), 'utf8');
-  const projects = [...new Set([...sprints.map(config => config.project.trim()), ...exports.map(data => data.query.project)])];
-  const choices = projects.map(project => `<label class="project-choice"><input type="checkbox" data-project-toggle value="${escapeHtml(project)}" checked aria-controls="report-content"><span>${escapeHtml(project)}</span></label>`).join('');
-  const sections = (await Promise.all(projects.map(async project => {
-    const config = sprints.find(config => config.project.trim() === project);
+  const blocks = new Map(configuredSprints.map(config => [sprintBlockId(config), { project: config.project.trim(), config: config as typeof sprints[number] | undefined }]));
+  for (const data of exports) {
+    const id = queryBlockId(data.query, configuredSprints);
+    if (!blocks.has(id)) blocks.set(id, { project: data.query.project, config: querySprintConfig(data.query, configuredSprints) });
+  }
+  const choices = [...blocks].map(([id, { project, config }]) => `<label class="project-choice"><input type="checkbox" data-project-toggle value="${escapeHtml(id)}" checked aria-controls="report-content"><span>${escapeHtml(project)}${config ? ` — Sprint ${escapeHtml(config.currentSprintNumber)}` : ''}</span></label>`).join('');
+  const sections = (await Promise.all([...blocks].map(async ([id, { project, config }]) => {
     const progress = config ? sprintProgress(config, now) : null;
     const progressHtml = progress ? `<div class="sprint-details">Sprint: ${reportDate(progress.start)} a ${reportDate(progress.end)}<br><span aria-hidden="true" style="font-size:14px;line-height:1;vertical-align:middle;color:${progress.percentage === 100 ? '#00875a' : '#d9a400'}">●</span> <b>Sprint a ${progress.percentage}%</b> · Em ${reportDate(progress.reportDate)}</div>` : '';
-    const projectExports = exports.filter(data => data.query.project === project);
-    const projectSummaries = summaries.filter(item => item.group.project === project);
+    const projectExports = exports.filter(data => queryBlockId(data.query, configuredSprints) === id);
+    const projectSummaries = summaries.filter(item => item.group.blockId === id);
     const production = projectExports.filter(data => data.query.folder === 'stories-ready-for-production');
     const renderedProduction = new Set<ExportData>();
     const sprintSections = projectSummaries.map(({ group, html }) => {
@@ -143,8 +148,8 @@ export async function renderReport(exports: ExportData[], runName: string, outpu
     const queries = projectExports.length ? `<footer class="query-list" data-query-list hidden><h2>Queries utilizadas</h2>${projectExports.map(data =>
       `<article><h3>${escapeHtml(data.query.folder)}</h3><pre>${escapeHtml(data.query.jql)}</pre></article>`).join('')}</footer>` : '';
     const content = sprintSections + otherProduction + weekly + carried + queries;
-    return `<article class="panel project-report" data-project="${escapeHtml(project)}">
-      <div class="project-heading"><table class="project-heading-layout" role="presentation"><tbody><tr><td class="project-title"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2></td><td class="project-sprint" align="right">${progressHtml}</td></tr></tbody></table></div>
+    return `<article class="panel project-report" data-project="${escapeHtml(id)}">
+      <div class="project-heading"><table class="project-heading-layout" role="presentation"><tbody><tr><td class="project-title"><span class="eyebrow">SPRINT FOLLOW-UP</span><h2>${escapeHtml(project)}</h2>${config ? `<p>Sprint ${escapeHtml(config.currentSprintNumber)}</p>` : ''}</td><td class="project-sprint" align="right">${progressHtml}</td></tr></tbody></table></div>
       <div class="project-content">${content || '<p>Sem dados disponíveis nesta extração.</p>'}</div>
     </article>`;
   }))).join('');
@@ -207,7 +212,7 @@ async function weeklyResults(exports: ExportData[], environment: 'dev' | 'qua') 
   return Promise.all(exports.filter(data => data.query.folder === `weekly-test-executions-${environment}`).map(async data => {
     const visits = await readWeeklyStories(data);
     return { query: data.query, visits, points: summarizeWeeklyPoints(visits, null).points,
-      percentages: metrics.filter(group => group.project === data.query.project)
+      percentages: metrics.filter(group => group.blockId === queryBlockId(data.query, sprints))
         .map(group => ({ sprintId: group.sprintId, ...summarizeWeeklyPoints(visits, group.scope.points) })) };
   }));
 }

@@ -15,6 +15,20 @@ Não houve validação no Jira corporativo nem execução do MFA nesta etapa.
 ## Preparação
 
 Em `src/config/sprints.ts`, preencha os projetos na lista `projectConfigs`.
+Cada objeto dessa lista cria um bloco independente. Pode repetir o mesmo
+`project` para apresentar a sprint atual e uma sprint fechada: em cada objeto,
+preencha os seus próprios `sprintsID`, `currentSprintNumber`,
+`previousSprintNumber`, `sprintStart` e `sprintEnd`. Mesmo num bloco de sprint
+fechada, `currentSprintNumber` identifica a sprint apresentada e
+`previousSprintNumber` a anterior a ela. Para sprints com números ou datas
+diferentes, use objetos separados. A seleção do relatório permite escolher
+cada bloco individualmente; métricas, DEV/QUA e Stories transitadas ficam
+dentro do respetivo bloco.
+
+Após esta alteração, execute `npm run report` para extrair os dados com os
+novos identificadores por bloco. As exportações com identificadores antigos
+não são reutilizadas pelo gerador.
+
 Projetos vazios, incompletos ou com parâmetros inválidos ficam inativos; apenas
 os projetos completos entram na execução e na lista de projetos configurados do
 relatório. Se nenhum estiver completo, a execução termina antes de abrir o Jira
@@ -86,7 +100,7 @@ Cada tipo tem a sua pasta em `src/queries/`:
 - `weekly-test-executions-qua`
 
 As cinco queries de sprint executam uma vez por projeto/sprint. DEV e QUA executam
-uma vez por projeto. Stories carried over usa os números e prefixo das sprints
+uma vez por bloco configurado. Stories carried over usa os números e prefixo das sprints
 atual/anterior. Configurar projetos/sprints em `src/config/sprints.ts`.
 
 Os downloads são separados assim:
@@ -97,7 +111,8 @@ downloads/current/<tipo-query>/<projeto-identificador-sprint-ou-período>/
   <projeto-identificador-sprint-ou-período>.xlsx (ou .xls)
 ```
 
-O identificador do projeto inclui um hash curto para distinguir nomes semelhantes.
+O identificador inclui um hash dos parâmetros do bloco para separar projetos
+repetidos, sprints e períodos distintos, sem depender da ordem na lista.
 O nome sugerido pelo Jira não é usado: cada ficheiro recebe o identificador da
 query. Cada consulta atualizada substitui apenas os seus dados em `downloads/current`; o relatório é regenerado em `output/current`. `query.json`
 regista a JQL, o tipo e o projeto usados nessa exportação.
@@ -198,12 +213,8 @@ Após a recolha, `report` lê os Excel e gera o relatório HTML descrito abaixo.
 
 ## Relatório HTML — Sprint Follow-up
 
-No fluxo `npm run report`, depois de terminar as consultas Jira selecionadas e gerar
-o relatório, o Edge abre `https://github.com/galpenergia` no mesmo contexto do navegador.
-Conclua a autenticação GitHub, se solicitada, e feche essa aba para terminar a execução.
-A URL está em `src/config/project.ts`, no campo `githubOrganizationUrl`.
-Esta etapa prepara o acesso; os dados e regras da extração GitHub ainda estão por definir.
-Uma falha de acesso ao GitHub não elimina o relatório Jira. `report:local` não abre o GitHub.
+No fluxo `npm run report`, depois de terminar as consultas Jira selecionadas,
+o programa gera e abre o relatório HTML e fecha a sessão de extração do navegador.
 
 A tabela «Links de Acesso Dashboard» apresenta o dashboard de controlo dos GTRs
 (ID por definir, apresentado como `-`), 22609 (Processos Críticos) e 22911 (APIs),
