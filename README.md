@@ -106,13 +106,17 @@ atual/anterior. Configurar projetos/sprints em `src/config/sprints.ts`.
 Os downloads são separados assim:
 
 ```text
-downloads/current/<tipo-query>/<projeto-identificador-sprint-ou-período>/
+downloads/current/<tipo-query>/<id-curto>/
   query.json
-  <projeto-identificador-sprint-ou-período>.xlsx (ou .xls)
+  <id-curto>.xlsx (ou .xls)
 ```
 
-O identificador inclui um hash dos parâmetros do bloco para separar projetos
-repetidos, sprints e períodos distintos, sem depender da ordem na lista.
+O identificador tem 26 caracteres (`q-` e um hash do bloco e âmbito da consulta),
+para evitar caminhos demasiado longos no Windows. Separa projetos repetidos,
+sprints e períodos distintos, sem depender da ordem na lista. O projeto, as
+datas e os números das sprints continuam disponíveis em `query.json` e no relatório.
+Ao atualizar para os identificadores curtos, execute `npm run report` para
+recolher os dados nas novas pastas; `report:local` não migra as fontes antigas.
 O nome sugerido pelo Jira não é usado: cada ficheiro recebe o identificador da
 query. Cada consulta atualizada substitui apenas os seus dados em `downloads/current`; o relatório é regenerado em `output/current`. `query.json`
 regista a JQL, o tipo e o projeto usados nessa exportação.

@@ -17,7 +17,13 @@ $result = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Filter *.xlsx 
   $file = $_
   $archive = $null
   try {
-    $archive = [System.IO.Compression.ZipFile]::OpenRead($file.FullName)
+    # O leitor .NET também deve conseguir abrir exportações antigas com caminhos longos.
+    $archivePath = $file.FullName
+    if (-not $archivePath.StartsWith('\\?\')) {
+      if ($archivePath.StartsWith('\\')) { $archivePath = '\\?\UNC\' + $archivePath.Substring(2) }
+      else { $archivePath = '\\?\' + $archivePath }
+    }
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
     $shared = Read-XmlEntry $archive 'xl/sharedStrings.xml'
     $strings = @()
     if ($null -ne $shared) {

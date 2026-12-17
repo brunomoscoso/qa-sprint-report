@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildQueries } from '../src/queries/registry.js';
+import { sprintBlockId } from '../src/utils/sprintBlock.js';
 import { validateQueries } from '../src/config/queries.js';
 import { sprints } from '../src/config/sprints.js';
 import { getSprintPeriod } from '../src/utils/sprintPeriod.js';
@@ -17,7 +18,7 @@ test('usa os dois numeros manuais sem calcular a sprint anterior', () => {
     });
     assert.ok(query.jql.includes(`sprint in ("${config.sprint}_2700")`));
     const registered = buildQueries([config]).find(item => item.folder === 'stories-carried-over')!;
-    assert.ok(registered.id.endsWith(`-${current}-2700`));
+    assert.ok(registered.jql.includes(`sprint in ("${config.sprint}_${current}") and sprint in ("${config.sprint}_2700")`));
     assert.equal(registered.carriedOver?.currentSprintNumber, current);
   }
   for (const current of [0, -1, 2.5, NaN]) {
@@ -87,7 +88,7 @@ test('cada projeto usa as próprias datas de sprints.ts nas duas consultas', () 
   const queries = buildQueries(sprints);
   for (const project of sprints) {
     for (const environment of ['dev', 'qua']) {
-      const query = queries.find(query => query.project === project.project && query.folder === `weekly-test-executions-${environment}`)!;
+      const query = queries.find(query => query.blockId === sprintBlockId(project) && query.folder === `weekly-test-executions-${environment}`)!;
       assert.ok(query.jql.includes(`resolutiondate >= "${project.sprintStart} 00:00" AND resolutiondate <= "${project.sprintEnd} 23:59"`));
     }
   }

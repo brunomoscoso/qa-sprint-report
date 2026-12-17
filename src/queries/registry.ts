@@ -1,4 +1,5 @@
 import { sprintBlockId } from '../utils/sprintBlock.js';
+import { createHash } from 'node:crypto';
 import type { JiraQuery } from '../config/queries.js';
 import { configuredProjects } from '../utils/configuredProjects.js';
 import { validateProjects } from '../utils/validation.utils.js';
@@ -24,12 +25,12 @@ export function buildQueries(configs: readonly unknown[]): JiraQuery[] {
   validateProjects(projects);
   return projects.flatMap(project => {
     const name = project.project.trim();
-    const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 48) || 'project';
     const blockId = sprintBlockId(project);
-    const projectId = `${slug}-${blockId}`;
     const make = (folder: string, scope: string, jql: string): JiraQuery => ({
-      id: `${projectId}-${scope}`, folder, project: name, blockId, sprintConfig: project, jql, enabled: true,
+      // Tamanho fixo evita repetir nomes e períodos longos na pasta e no ficheiro.
+      // O mesmo âmbito mantém o ID entre famílias para associar as métricas.
+      id: `q-${createHash('sha256').update(JSON.stringify([blockId, scope])).digest('hex').slice(0, 24)}`,
+      folder, project: name, blockId, sprintConfig: project, jql, enabled: true,
     });
     const queries = project.sprintsID.flatMap(sprint => sprintModules.map(([folder, build]) =>
       make(folder, `sprint-${sprint.id}`, build(name, sprint.id)),
